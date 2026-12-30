@@ -1,79 +1,64 @@
-# Winky — Real-Time Chat App
+# Winky
 
-**Stay connected with just a Wink. 😉**
+A messenger for people who do not want to give out their phone number. Chats are locked on the sender's device and opened on the receiver's, so the server only carries them. It works without the internet, in Arabic and English.
 
-Winky is a simple, fun, real-time web chat app built with **Node.js**, **Express**, and **Socket.IO**. It lets users connect instantly, send and receive live messages, and see who’s online — all wrapped in a modern dark theme.
+![Winky on a computer](docs/pictures/computer.png)
+![Winky on a phone, in English and Arabic](docs/pictures/phones.png)
 
----
+This is a personal project. The people in the pictures are invented, and there is no public server yet.
 
-## ✨ Features
+## What it does
 
-- 🔗 **Real-Time Messaging** — Powered by Socket.IO for fast, bi-directional communication.
-- 👥 **Online Users List** — See who’s connected in real time.
-- 📣 **Join/Leave Notifications** — System messages keep everyone updated.
-- 🌙 **Dark Mode** — Clean, responsive dark UI with modern styling.
-- 🗂️ **Easy to Run Locally** — Perfect for learning or adapting to your own project.
+- **No number, no email.** A username, a name and a password are enough. People find each other by the full username, a link or a QR code. Someone new can only ask, and you accept, refuse or block.
+- **Locked chats.** One-to-one and group chats are end-to-end encrypted: text, pictures, files, voice notes, polls and reactions.
+- **Several devices.** A new device is let in by comparing seven pictures on both, or with a recovery key. Then it reads the old chats too.
+- **Works offline.** The app opens, searches and writes without a connection. What you wrote leaves by itself later, once and in order.
+- **Groups up to 256 people**, with admins, invite links, approval for new people, and polls.
+- **The rest of a chat:** answers, edits, reactions, forwarding, pins, stars, disappearing messages, sent, delivered and read marks, and the wink.
 
----
+## The hard parts
 
-## ⚙️ Tech Stack
+- **Members change while someone writes.** Every message names the key round it was written for. The server refuses one from an older round, and the device locks it again for the people who are in the group now. So whoever was taken out cannot read what comes next.
+- **A device that was away.** Each chat keeps two counters, one for messages and one for changes to them. A device says how far it got and receives only the rest, even when messages arrived out of order.
+- **Nothing twice.** Each message has an id made on the device. If the answer is lost and it is sent again, the server returns the first one.
+- **A server that lies.** The tests also play a dishonest server that adds a device, moves a reaction to another message or swaps a file. The app refuses each one.
 
-- **Backend:** Node.js, Express, Socket.IO
-- **Frontend:** HTML, CSS, Vanilla JavaScript
-- **Environment:** dotenv for config, CORS for local dev
+[How it is built](docs/HOW-IT-WORKS.md) has the diagrams, and exactly what the server can and cannot see.
 
----
+## Tests
 
-## 🚀 Getting Started
+161 automated tests cover 129 planned cases, and all pass. GitHub runs the same check on every push.
 
-### 1️⃣ Clone the repository
+[docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
 
-```bash
-git clone https://github.com/Zack-River/Winky_Chat_App.git
-cd Winky_Chat_App
+## Run it
+
+You need Docker.
+
+```sh
+cp .env.example .env   # then fill in the two values
+docker compose up
 ```
 
-### 2️⃣ Install dependencies
+Open http://localhost:5273. The first start installs the packages, so it takes a few minutes. To talk to yourself, open a second browser or a private window. Emails sent by the app arrive at http://localhost:8125.
 
-```bash
-npm install
+To run every check:
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.test.yaml
+docker compose run --rm --no-deps web npm ci
+sh scripts/check.sh 7
 ```
 
-### 3️⃣ Create a `.env` file (optional)
+## Built with
 
-```env
-PORT=3000
-```
+TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, IndexedDB, and [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk-crypto-wasm) for the encryption. I did not write my own cryptography.
 
-### 4️⃣ Start the server
+## What is not there yet
 
-```bash
-node index.js
-```
+- Voice and video calls, notifications, and messages sent later.
+- Nobody independent has reviewed the security. Please do not trust it with something that could hurt you.
 
-### 5️⃣ Open the frontend
+## Licence
 
-Serve your `index.html` file using [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer) or any local server.
-
-Visit `http://127.0.0.1:5500` (or your dev server URL) and join the chat!
-
----
-
-## 📌 To-Do / Ideas
-
-- ✅ Basic real-time chat with usernames
-- 🔒 User authentication & persistent sessions
-- 💬 Emojis, media sharing, or message reactions
-- 📱 Mobile responsive improvements
-- 🌍 Deploy on Vercel, Heroku, or your VPS
-- 🔐 Use HTTPS for production
-
----
-
-## 🤝 License
-
-All rights reserved. The code is here to read, not to use. See [LICENSE](LICENSE).
-
----
-
-**Made with 💚 — Stay connected with just a Wink!**
+All rights reserved. You may read the code, but not use, copy or publish it. See [LICENSE](LICENSE).

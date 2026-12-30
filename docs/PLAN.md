@@ -110,7 +110,7 @@ Each step has its cases written first. The next step begins only when every case
 - P6-15 A message written while the members change reaches exactly those who are in it
 - P6-16 A poll shows its question and votes to members, and the server never sees the question
 
-## Step 7: files, and the rest of chat
+## Step 7: files, the rest of chat, and the screens
 
 - P7-01 Only the writer edits, within an hour, and the other side hears it
 - P7-02 A message deleted for everyone leaves nothing behind but its place
@@ -129,3 +129,26 @@ Each step has its cases written first. The next step begins only when every case
 - P7-15 Forwarding sends the words and the file to another chat, without saying who wrote them
 - P7-16 A message whose time is over goes from the device by itself
 - P7-17 A star shows on my other device
+- P7-18 A person joins, is told what is wrong with a choice, and comes back by signing in
+- P7-19 Two people meet by a link, and see when a message was sent and read
+- P7-20 A stranger can only ask, until they are accepted
+- P7-21 Without the internet the app opens, keeps what is written, and sends it by itself later
+- P7-22 Answers, edits, reactions, stars, pins and deletions work from the menu, on a computer and a phone
+- P7-23 What someone writes is only ever text
+- P7-24 A draft waits for me, and a message that is only "lol" becomes an emoji
+- P7-25 Search forgives Arabic spelling and opens an old message
+- P7-26 A code or link that is over says so
+- P7-27 Pictures and papers arrive and open
+- P7-28 A voice note is recorded, sent and played
+- P7-29 A group is made, asks a question, is joined by a link, and lets someone go
+- P7-30 A new device is let in by comparing pictures, and then reads the old messages
+- P7-31 A recovery key opens everything when no device is left, and a wrong one does not
+- P7-32 Only one tab holds the keys, and another can take over
+- P7-33 Everything in a chat works with the keyboard alone
+- P7-34 The second step is turned on, asked for, and passed with a backup code
+- P7-35 A passkey is added and signs in without a password
+- P7-36 A forgotten password is changed through a confirmed email
+- P7-37 Blocking, reporting and clearing work from the side of a chat
+- P7-38 A message is forwarded to another chat
+- P7-39 Every screen fits and can be read: ${name}
+- P7-40 Turning a phone, or opening the keyboard, keeps the newest message in sight

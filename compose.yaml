@@ -54,6 +54,24 @@ services:
       # The first start installs the packages.
       start_period: 600s
 
+  # The app itself, built: http://localhost:5273
+  # While changing it, "npm run dev" in its place shows each edit at once.
+  web:
+    image: node:24-slim
+    user: node
+    working_dir: /app
+    command: sh -c "[ -d node_modules/react ] || npm ci; npm run build && npx vite preview"
+    environment:
+      API_URL: http://api:4000
+    volumes: [./web:/app]
+    ports: ["127.0.0.1:5273:5273"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5273/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      start_period: 300s
+
 volumes:
   postgres:
   redis:

@@ -339,6 +339,7 @@ export class Engine {
       content: null,
       isSure: true,
       words: [],
+      pins: envelope.isPinned ? 1 : 0,
       ...more,
       reading,
       waits: mayChange || base.reactions.some(({ text }) => !text) ? 1 : 0,
@@ -625,6 +626,7 @@ export class Engine {
       reading: 'open',
       isSure: true,
       waits: 0,
+      pins: 0,
       words: wordsOf(
         [content?.text, content?.poll?.question, ...(content?.files ?? []).map(({ name }) => name)].join(' '),
       ),
@@ -782,6 +784,22 @@ export class Engine {
   }
 
   // ---- This device
+
+  readAccount = async () => this.keepAccount(await this.api.get<Account>('/me'));
+  changeAccount = async (input: Partial<Account>) => this.keepAccount(await this.api.patch<Account>('/me', input));
+
+  private keepAccount(account: Account): void {
+    this.account = account;
+    this.tell('account');
+  }
+
+  async signOut(): Promise<void> {
+    await this.api.post('/auth/sign-out');
+    this.gone();
+  }
+
+  /** Nothing of this account may stay here. Whoever opened the engine removes it. */
+  gone = () => this.tell('signedOut');
 
   private async setStanding(standing: Standing): Promise<void> {
     const wasWaiting = this.standing !== 'ready';

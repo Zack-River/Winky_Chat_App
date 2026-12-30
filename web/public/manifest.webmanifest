@@ -1,0 +1,14 @@
+{
+  "name": "Winky",
+  "short_name": "Winky",
+  "description": "A messenger that needs no phone number and works without the internet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F5FA",
+  "theme_color": "#F6F5FA",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

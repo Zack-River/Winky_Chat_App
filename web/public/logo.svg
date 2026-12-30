@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Winky">
+  <path d="M130 22C64 20 22 62 24 122c1 34 17 60 42 77-2 14-9 25-20 34 24 3 45-4 61-18 8 1 16 2 25 1 62-3 101-42 100-100C231 58 192 24 130 22Z" fill="#231F33" stroke="#FFFFFF" stroke-width="34" stroke-linejoin="round"/>
+  <path d="M130 22C64 20 22 62 24 122c1 34 17 60 42 77-2 14-9 25-20 34 24 3 45-4 61-18 8 1 16 2 25 1 62-3 101-42 100-100C231 58 192 24 130 22Z" fill="#FF7E6B" stroke="#231F33" stroke-width="14" stroke-linejoin="round"/>
+  <ellipse cx="90" cy="100" rx="14" ry="19" fill="#231F33"/>
+  <path d="M146 106q21-20 44-2" fill="none" stroke="#231F33" stroke-width="15" stroke-linecap="round"/>
+  <path d="M80 146c22 30 72 34 100-4" fill="none" stroke="#231F33" stroke-width="15" stroke-linecap="round"/>
+</svg>

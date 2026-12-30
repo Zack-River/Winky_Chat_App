@@ -36,6 +36,7 @@ export class AccountService {
         username: true,
         displayName: true,
         about: true,
+        photoPath: true,
         email: true,
         emailConfirmedAt: true,
         role: true,
@@ -47,9 +48,10 @@ export class AccountService {
         wordsToEmoji: true,
       },
     });
-    const { emailConfirmedAt, ...rest } = user;
+    const { emailConfirmedAt, photoPath, ...rest } = user;
     return {
       ...rest,
+      photo: photoPath && photoPath.slice(-12),
       deviceId: me.deviceId,
       isEmailConfirmed: emailConfirmedAt !== null,
       hasTwoStep: await this.twoStep.isOn(me.id),

@@ -16,6 +16,7 @@ export interface Account {
   displayName: string;
   about: string | null;
   email: string | null;
+  photo: string | null;
   isEmailConfirmed: boolean;
   hasTwoStep: boolean;
   canEmail: boolean;
@@ -158,6 +159,7 @@ export interface Message extends Envelope {
   isSure: boolean;
   /** 1 while something in it has no key yet. */
   waits: 0 | 1;
+  pins: 0 | 1;
   /** For search on the device. */
   words: string[];
 }

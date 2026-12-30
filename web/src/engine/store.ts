@@ -16,7 +16,13 @@ interface Shape extends DBSchema {
   messages: {
     key: [number, number];
     value: Message;
-    indexes: { client: [number, string]; words: string; waiting: [number, number]; disappears: string };
+    indexes: {
+      client: [number, string];
+      words: string;
+      waiting: [number, number];
+      disappears: string;
+      pinned: [number, number];
+    };
   };
   files: { key: string; value: Blob };
   outbox: { key: number; value: Outgoing };
@@ -36,6 +42,7 @@ export class Store {
         messages.createIndex('client', ['chatId', 'clientId'], { unique: true });
         messages.createIndex('words', 'words', { multiEntry: true });
         messages.createIndex('waiting', ['chatId', 'waits']);
+        messages.createIndex('pinned', ['chatId', 'pins']);
         messages.createIndex('disappears', 'disappearsAt');
         fresh.createObjectStore('files');
         fresh.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true });
@@ -105,6 +112,9 @@ export class Store {
     }
     return page.toReversed();
   }
+
+  /** Few are ever pinned, and only among what this device holds. */
+  pinned = async (chatId: number) => (await this.db.getAllFromIndex('messages', 'pinned', [chatId, 1])).toReversed();
 
   waiting = (chatId: number) => this.db.getAllFromIndex('messages', 'waiting', [chatId, 1]);
 

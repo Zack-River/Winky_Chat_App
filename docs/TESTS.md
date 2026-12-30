@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-133 tests, 0 failed. Checked up to step 7.
+161 tests, 0 failed. Checked up to step 7.
 
 ## Step 1
 
@@ -144,3 +144,26 @@ Written by `scripts/step.mjs`. Do not edit.
 | P7-15 | Forwarding sends the words and the file to another chat, without saying who wrote them | 1 | Passed |
 | P7-16 | A message whose time is over goes from the device by itself | 1 | Passed |
 | P7-17 | A star shows on my other device | 1 | Passed |
+| P7-18 | A person joins, is told what is wrong with a choice, and comes back by signing in | 1 | Passed |
+| P7-19 | Two people meet by a link, and see when a message was sent and read | 1 | Passed |
+| P7-20 | A stranger can only ask, until they are accepted | 1 | Passed |
+| P7-21 | Without the internet the app opens, keeps what is written, and sends it by itself later | 1 | Passed |
+| P7-22 | Answers, edits, reactions, stars, pins and deletions work from the menu, on a computer and a phone | 1 | Passed |
+| P7-23 | What someone writes is only ever text | 1 | Passed |
+| P7-24 | A draft waits for me, and a message that is only "lol" becomes an emoji | 1 | Passed |
+| P7-25 | Search forgives Arabic spelling and opens an old message | 1 | Passed |
+| P7-26 | A code or link that is over says so | 1 | Passed |
+| P7-27 | Pictures and papers arrive and open | 1 | Passed |
+| P7-28 | A voice note is recorded, sent and played | 1 | Passed |
+| P7-29 | A group is made, asks a question, is joined by a link, and lets someone go | 1 | Passed |
+| P7-30 | A new device is let in by comparing pictures, and then reads the old messages | 1 | Passed |
+| P7-31 | A recovery key opens everything when no device is left, and a wrong one does not | 1 | Passed |
+| P7-32 | Only one tab holds the keys, and another can take over | 1 | Passed |
+| P7-33 | Everything in a chat works with the keyboard alone | 1 | Passed |
+| P7-34 | The second step is turned on, asked for, and passed with a backup code | 1 | Passed |
+| P7-35 | A passkey is added and signs in without a password | 1 | Passed |
+| P7-36 | A forgotten password is changed through a confirmed email | 1 | Passed |
+| P7-37 | Blocking, reporting and clearing work from the side of a chat | 1 | Passed |
+| P7-38 | A message is forwarded to another chat | 1 | Passed |
+| P7-39 | Every screen fits and can be read: ${name} | 6 | Passed |
+| P7-40 | Turning a phone, or opening the keyboard, keeps the newest message in sight | 1 | Passed |
