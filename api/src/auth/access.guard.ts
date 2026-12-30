@@ -3,6 +3,7 @@ import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { forbidden, Problem } from '../common/problem.js';
 import { ACCESS, type Access } from './access.js';
+import { COOKIE, SessionService } from './session.service.js';
 
 @Injectable()
 export class AccessGuard implements CanActivate, OnModuleInit {
@@ -10,6 +11,7 @@ export class AccessGuard implements CanActivate, OnModuleInit {
     private readonly reflector: Reflector,
     private readonly discovery: DiscoveryService,
     private readonly scanner: MetadataScanner,
+    private readonly sessions: SessionService,
   ) {}
 
   /** A forgotten access rule stops the server instead of opening a door. */
@@ -31,7 +33,11 @@ export class AccessGuard implements CanActivate, OnModuleInit {
     const from = request.headers['sec-fetch-site'];
     if (request.method !== 'GET' && from && from !== 'same-origin' && from !== 'none') throw forbidden('other_website');
 
-    if (this.reflector.get<Access>(ACCESS, context.getHandler()) === 'public') return true;
-    throw new Problem('sign_in_needed', 401);
+    const access = this.reflector.get<Access>(ACCESS, context.getHandler());
+    if (access === 'public') return true;
+    request.actor = await this.sessions.actor(request.cookies[COOKIE], request.ip);
+    if (!request.actor) throw new Problem('sign_in_needed', 401);
+    if (access === 'admin' && request.actor.role !== 'ADMIN') throw forbidden();
+    return true;
   }
 }

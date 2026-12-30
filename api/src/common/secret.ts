@@ -10,6 +10,7 @@ import {
 } from 'node:crypto';
 
 export const digest = (text: string): string => createHash('sha256').update(text).digest('hex');
+export const digestBytes = (text: string) => createHash('sha256').update(text).digest();
 export const randomToken = (): string => randomBytes(32).toString('base64url');
 
 const cost: ScryptOptions = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };

@@ -42,7 +42,7 @@ test('P1-03 an endpoint that does not say who may use it stops the start', async
 
   const { createApp } = await import('../src/app.js');
   const app = await createApp(Broken, []);
-  await expect(app.init()).rejects.toThrow('Forgotten.read does not say who may use it.');
+  await expect(app.listen(0)).rejects.toThrow('Forgotten.read does not say who may use it.');
   await app.close();
 });
 
