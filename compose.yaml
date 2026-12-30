@@ -1,0 +1,60 @@
+name: winky
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: winky
+      POSTGRES_DB: winky
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env first}
+    command: postgres -c shared_buffers=128MB -c max_connections=100
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      # Over TCP: the first start answers on the socket before it is ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U winky"]
+      interval: 3s
+      retries: 40
+    mem_limit: 512m
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+    mem_limit: 128m
+
+  # A mailbox for this computer only. It catches every email: http://localhost:8125
+  mail:
+    image: axllent/mailpit:v1.31
+    ports: ["127.0.0.1:8125:8025"]
+    mem_limit: 64m
+
+  api:
+    build: { context: ./docker, dockerfile: api.Dockerfile }
+    command: sh -c "[ -d node_modules/@nestjs ] || npm ci; npx prisma generate && npx prisma migrate deploy && npm run start:dev"
+    environment:
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky
+      TEST_DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky_test
+      REDIS_URL: redis://redis:6379
+      APP_KEY: ${APP_KEY:?copy .env.example to .env first}
+      SMTP_URL: smtp://mail:1025
+      PUBLIC_URL: http://localhost:5273
+      COOKIE_SECURE: "false"
+    volumes: [./api:/app, files:/data/files]
+    ports: ["127.0.0.1:4100:4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      # The first start installs the packages.
+      start_period: 600s
+
+volumes:
+  postgres:
+  redis:
+  files:

@@ -1,0 +1,558 @@
+// The tables are written in prisma/migrations. Names here are the same, in the style of the code.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Audience {
+  EVERYONE
+  CONTACTS
+  NOBODY
+
+  @@map("audience")
+}
+
+enum CallEnd {
+  FINISHED
+  MISSED
+  DECLINED
+  FAILED
+
+  @@map("call_end")
+}
+
+enum ChatKind {
+  DIRECT
+  GROUP
+  SELF
+
+  @@map("chat_kind")
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+
+  @@map("member_role")
+}
+
+enum MemberState {
+  REQUESTED
+  ACTIVE
+  LEFT
+  REMOVED
+
+  @@map("member_state")
+}
+
+enum MessageKind {
+  MESSAGE
+  WINK
+  POLL
+  PROMISE
+  CALL
+  SYSTEM
+
+  @@map("message_kind")
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+
+  @@map("user_role")
+}
+
+model AuditEntry {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?     @map("actor_id")
+  userId    Int?     @map("user_id")
+  action    String   @db.VarChar(40)
+  details   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor     User?    @relation("AuditEntryActor", fields: [actorId], references: [id], onUpdate: NoAction)
+  user      User?    @relation("AuditEntryUser", fields: [userId], references: [id], onUpdate: NoAction)
+
+  @@index([userId, id(sort: Desc)], map: "audit_log_user")
+  @@map("audit_log")
+}
+
+model BackupKey {
+  userId     Int       @map("user_id")
+  chatId     Int       @map("chat_id")
+  sessionId  String    @map("session_id") @db.VarChar(80)
+  firstIndex Int       @map("first_index")
+  data       Json
+  chat       Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user       KeyBackup @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, chatId, sessionId])
+  @@index([chatId], map: "backup_keys_chat")
+  @@map("backup_keys")
+}
+
+model Block {
+  userId    Int      @map("user_id")
+  blockedId Int      @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  blocked   User     @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      User     @relation("BlockUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, blockedId])
+  @@index([blockedId], map: "blocks_other_side")
+  @@map("blocks")
+}
+
+model CallMember {
+  id       Int       @id @default(autoincrement())
+  callId   String    @map("call_id") @db.Uuid
+  userId   Int       @map("user_id")
+  joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  leftAt   DateTime? @map("left_at") @db.Timestamptz(6)
+  call     Call      @relation(fields: [callId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId, joinedAt(sort: Desc)], map: "call_members_user")
+  @@map("call_members")
+}
+
+model Call {
+  id          String       @id @db.Uuid
+  chatId      Int          @map("chat_id")
+  startedById Int?         @map("started_by")
+  withVideo   Boolean      @map("with_video")
+  startedAt   DateTime     @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt     DateTime?    @map("ended_at") @db.Timestamptz(6)
+  endReason   CallEnd?     @map("end_reason")
+  chat        Chat         @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  startedBy   User?        @relation(fields: [startedById], references: [id], onUpdate: NoAction)
+  callMembers CallMember[]
+
+  @@index([chatId, startedAt(sort: Desc)], map: "calls_history")
+  @@map("calls")
+}
+
+model ChatChange {
+  chatId        Int      @map("chat_id")
+  number        Int
+  kind          String   @db.VarChar(20)
+  messageNumber Int?     @map("message_number")
+  userId        Int?     @map("user_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  chat          Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chatId, number])
+  @@map("chat_changes")
+}
+
+model Chat {
+  id              Int          @id @default(autoincrement())
+  kind            ChatKind
+  pairKey         String?      @unique @map("pair_key") @db.VarChar(41)
+  title           String?      @db.VarChar(80)
+  about           String?      @db.VarChar(300)
+  photoPath       String?      @map("photo_path") @db.VarChar(200)
+  lastNumber      Int          @default(0) @map("last_number")
+  lastChange      Int          @default(0) @map("last_change")
+  keyRound        Int          @default(1) @map("key_round")
+  onlyAdminsWrite Boolean      @default(false) @map("only_admins_write")
+  approveJoining  Boolean      @default(false) @map("approve_joining")
+  disappearDays   Int?         @map("disappear_days")
+  createdById     Int?         @map("created_by")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastMessageAt   DateTime?    @map("last_message_at") @db.Timestamptz(6)
+  createdBy       User?        @relation(fields: [createdById], references: [id], onUpdate: NoAction)
+  backupKeys      BackupKey[]
+  calls           Call[]
+  chatChanges     ChatChange[]
+  files           File[]
+  invites         Invite[]
+  members         Member[]
+  messages        Message[]
+
+  @@map("chats")
+}
+
+model Contact {
+  userId      Int      @map("user_id")
+  contactId   Int      @map("contact_id")
+  ownName     String?  @map("own_name") @db.VarChar(60)
+  isFavourite Boolean  @default(false) @map("is_favourite")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  contact     User     @relation("ContactContact", fields: [contactId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        User     @relation("ContactUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, contactId])
+  @@index([contactId], map: "contacts_other_side")
+  @@map("contacts")
+}
+
+model DeviceMail {
+  id           BigInt   @id @default(autoincrement())
+  toDeviceId   Int      @map("to_device")
+  fromDeviceId Int      @map("from_device")
+  clientId     String   @map("client_id") @db.VarChar(80)
+  type         String   @db.VarChar(60)
+  content      Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  fromDevice   Device   @relation("DeviceMailFromDevice", fields: [fromDeviceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  toDevice     Device   @relation("DeviceMailToDevice", fields: [toDeviceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([fromDeviceId, clientId, toDeviceId])
+  @@index([toDeviceId, id], map: "device_mail_waiting")
+  @@map("device_mail")
+}
+
+model Device {
+  id                     Int                @id @default(autoincrement())
+  userId                 Int                @map("user_id")
+  name                   String             @db.VarChar(80)
+  tokenHash              Bytes              @unique @map("token_hash")
+  expiresAt              DateTime           @map("expires_at") @db.Timestamptz(6)
+  publicKeys             Json?              @map("public_keys")
+  lastSeenAt             DateTime           @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  signedOutAt            DateTime?          @map("signed_out_at") @db.Timestamptz(6)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deviceMailAsFromDevice DeviceMail[]       @relation("DeviceMailFromDevice")
+  deviceMailAsToDevice   DeviceMail[]       @relation("DeviceMailToDevice")
+  messages               Message[]
+  oneTimeKeys            OneTimeKey[]
+  pushSubscriptions      PushSubscription?
+  scheduledMessages      ScheduledMessage[]
+
+  @@unique([id, userId])
+  @@map("devices")
+}
+
+model File {
+  id            String    @id @db.Uuid
+  ownerId       Int?      @map("owner_id")
+  chatId        Int       @map("chat_id")
+  messageNumber Int?      @map("message_number")
+  path          String    @unique @db.VarChar(200)
+  sizeBytes     Int       @map("size_bytes")
+  sha256        Bytes
+  uploadedAt    DateTime? @map("uploaded_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  chat          Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  message       Message?  @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  owner         User?     @relation(fields: [ownerId], references: [id], onUpdate: NoAction)
+
+  @@index([chatId, messageNumber], map: "files_message")
+  @@map("files")
+}
+
+model Identity {
+  userId      Int      @id @map("user_id")
+  master      Json
+  selfSigning Json     @map("self_signing")
+  userSigning Json     @map("user_signing")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("identities")
+}
+
+model Invite {
+  id          Int       @id @default(autoincrement())
+  chatId      Int?      @map("chat_id")
+  createdById Int       @map("created_by")
+  codeHash    Bytes     @unique @map("code_hash")
+  usesLeft    Int?      @map("uses_left")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  chat        Chat?     @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("invites")
+}
+
+model KeyBackup {
+  userId        Int         @id @map("user_id")
+  version       Int         @default(1)
+  authData      Json        @map("auth_data")
+  secretsLocked String      @map("secrets_locked")
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  backupKeys    BackupKey[]
+
+  @@map("key_backups")
+}
+
+model Member {
+  chatId            Int                @map("chat_id")
+  userId            Int                @map("user_id")
+  role              MemberRole         @default(MEMBER)
+  state             MemberState        @default(ACTIVE)
+  fromNumber        Int                @default(0) @map("from_number")
+  toNumber          Int?               @map("to_number")
+  deliveredTo       Int                @default(0) @map("delivered_to")
+  readTo            Int                @default(0) @map("read_to")
+  clearedTo         Int                @default(0) @map("cleared_to")
+  mutedUntil        DateTime?          @map("muted_until") @db.Timestamptz(6)
+  pinnedAt          DateTime?          @map("pinned_at") @db.Timestamptz(6)
+  archivedAt        DateTime?          @map("archived_at") @db.Timestamptz(6)
+  joinedAt          DateTime           @default(now()) @map("joined_at") @db.Timestamptz(6)
+  chat              Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  scheduledMessages ScheduledMessage[]
+
+  @@id([chatId, userId])
+  @@index([userId, state, chatId, readTo, pinnedAt, archivedAt], map: "members_of_user")
+  @@map("members")
+}
+
+model Message {
+  chatId       Int         @map("chat_id")
+  number       Int
+  senderId     Int?        @map("sender_id")
+  deviceId     Int?        @map("device_id")
+  clientId     String      @map("client_id") @db.Uuid
+  kind         MessageKind @default(MESSAGE)
+  keyRound     Int         @map("key_round")
+  bodyLocked   String?     @map("body_locked")
+  details      Json?
+  replyTo      Int?        @map("reply_to")
+  version      Int         @default(1)
+  sentAt       DateTime    @default(now()) @map("sent_at") @db.Timestamptz(6)
+  editedAt     DateTime?   @map("edited_at") @db.Timestamptz(6)
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(6)
+  disappearsAt DateTime?   @map("disappears_at") @db.Timestamptz(6)
+  chat         Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  answered     Message?    @relation("MessageAnswered", fields: [chatId, replyTo], references: [chatId, number], onDelete: SetNull, onUpdate: NoAction)
+  device       Device?     @relation(fields: [deviceId], references: [id], onUpdate: NoAction)
+  sender       User?       @relation(fields: [senderId], references: [id], onUpdate: NoAction)
+  files        File[]
+  answers      Message[]   @relation("MessageAnswered")
+  pins         Pin[]
+  pollVotes    PollVote[]
+  promises     Pledge[]
+  reactions    Reaction[]
+  stars        Star[]
+
+  @@id([chatId, number])
+  @@unique([chatId, clientId])
+  @@map("messages")
+}
+
+model OneTimeCode {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  purpose   String    @db.VarChar(20)
+  codeHash  Bytes     @unique @map("code_hash")
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("one_time_codes")
+}
+
+model OneTimeKey {
+  deviceId   Int     @map("device_id")
+  keyId      String  @map("key_id") @db.VarChar(80)
+  publicKey  Json    @map("public_key")
+  isFallback Boolean @default(false) @map("is_fallback")
+  isUsed     Boolean @default(false) @map("is_used")
+  device     Device  @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([deviceId, keyId])
+  @@map("one_time_keys")
+}
+
+model Passkey {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @map("user_id")
+  credentialId Bytes     @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  signCount    BigInt    @default(0) @map("sign_count")
+  name         String    @db.VarChar(60)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "passkeys_user")
+  @@map("passkeys")
+}
+
+model Pin {
+  chatId        Int      @map("chat_id")
+  messageNumber Int      @map("message_number")
+  pinnedById    Int?     @map("pinned_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  message       Message  @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  pinnedBy      User?    @relation(fields: [pinnedById], references: [id], onUpdate: NoAction)
+
+  @@id([chatId, messageNumber])
+  @@map("pins")
+}
+
+model PollVote {
+  chatId        Int     @map("chat_id")
+  messageNumber Int     @map("message_number")
+  userId        Int     @map("user_id")
+  choice        Int     @db.SmallInt
+  message       Message @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chatId, messageNumber, userId, choice])
+  @@map("poll_votes")
+}
+
+model Pledge {
+  chatId        Int       @map("chat_id")
+  messageNumber Int       @map("message_number")
+  ownerId       Int       @map("owner_id")
+  dueAt         DateTime  @map("due_at") @db.Timestamptz(6)
+  doneAt        DateTime? @map("done_at") @db.Timestamptz(6)
+  droppedAt     DateTime? @map("dropped_at") @db.Timestamptz(6)
+  message       Message   @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chatId, messageNumber])
+  @@map("promises")
+}
+
+model PushSubscription {
+  deviceId  Int      @id @map("device_id")
+  endpoint  String   @unique
+  keys      Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("push_subscriptions")
+}
+
+model Reaction {
+  chatId        Int      @map("chat_id")
+  messageNumber Int      @map("message_number")
+  userId        Int      @map("user_id")
+  emojiLocked   String   @map("emoji_locked")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  message       Message  @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([chatId, messageNumber, userId])
+  @@map("reactions")
+}
+
+model Report {
+  id           Int       @id @default(autoincrement())
+  reporterId   Int?      @map("reporter_id")
+  reportedId   Int       @map("reported_id")
+  reason       String    @db.VarChar(20)
+  shownText    String?   @map("shown_text")
+  answer       String?   @db.VarChar(300)
+  answeredById Int?      @map("answered_by")
+  answeredAt   DateTime? @map("answered_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  answeredBy   User?     @relation("ReportAnsweredBy", fields: [answeredById], references: [id], onUpdate: NoAction)
+  reported     User      @relation("ReportReported", fields: [reportedId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reporter     User?     @relation("ReportReporter", fields: [reporterId], references: [id], onUpdate: NoAction)
+
+  @@index([reportedId], map: "reports_about")
+  @@map("reports")
+}
+
+model ScheduledMessage {
+  id           Int      @id @default(autoincrement())
+  chatId       Int      @map("chat_id")
+  senderId     Int      @map("sender_id")
+  deviceId     Int      @map("device_id")
+  clientId     String   @map("client_id") @db.Uuid
+  keyRound     Int      @map("key_round")
+  bodyLocked   String   @map("body_locked")
+  sendAt       DateTime @map("send_at") @db.Timestamptz(6)
+  sentNumber   Int?     @map("sent_number")
+  failedReason String?  @map("failed_reason") @db.VarChar(40)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  sender       Member   @relation(fields: [chatId, senderId], references: [chatId, userId], onDelete: Cascade, onUpdate: NoAction)
+  device       Device   @relation(fields: [deviceId, senderId], references: [id, userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([chatId, clientId])
+  @@map("scheduled_messages")
+}
+
+model Star {
+  userId        Int      @map("user_id")
+  chatId        Int      @map("chat_id")
+  messageNumber Int      @map("message_number")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  message       Message  @relation(fields: [chatId, messageNumber], references: [chatId, number], onDelete: Cascade, onUpdate: NoAction)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, chatId, messageNumber])
+  @@index([chatId, messageNumber], map: "stars_message")
+  @@map("stars")
+}
+
+model TwoStep {
+  userId       Int       @id @map("user_id")
+  secretSealed Bytes     @map("secret_sealed")
+  confirmedAt  DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  lastStep     Int?      @map("last_step")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("two_step")
+}
+
+model User {
+  id                  Int           @id @default(autoincrement())
+  username            String        @unique @db.VarChar(30)
+  displayName         String        @map("display_name") @db.VarChar(60)
+  about               String?       @db.VarChar(160)
+  photoPath           String?       @map("photo_path") @db.VarChar(200)
+  email               String?       @unique @db.VarChar(254)
+  emailConfirmedAt    DateTime?     @map("email_confirmed_at") @db.Timestamptz(6)
+  passwordHash        String?       @map("password_hash") @db.VarChar(200)
+  role                UserRole      @default(MEMBER)
+  language            String        @default("ar") @db.Char(2)
+  seeLastSeen         Audience      @default(CONTACTS) @map("see_last_seen")
+  seePhoto            Audience      @default(EVERYONE) @map("see_photo")
+  addToGroups         Audience      @default(CONTACTS) @map("add_to_groups")
+  readReceipts        Boolean       @default(true) @map("read_receipts")
+  wordsToEmoji        Boolean       @default(true) @map("words_to_emoji")
+  lastSeenAt          DateTime?     @map("last_seen_at") @db.Timestamptz(6)
+  suspendedAt         DateTime?     @map("suspended_at") @db.Timestamptz(6)
+  suspendedReason     String?       @map("suspended_reason") @db.VarChar(300)
+  deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  auditLogAsActor     AuditEntry[]  @relation("AuditEntryActor")
+  auditLogAsUser      AuditEntry[]  @relation("AuditEntryUser")
+  blocksAsBlocked     Block[]       @relation("BlockBlocked")
+  blocksAsUser        Block[]       @relation("BlockUser")
+  callMembers         CallMember[]
+  calls               Call[]
+  chatChanges         ChatChange[]
+  chats               Chat[]
+  contactsAsContact   Contact[]     @relation("ContactContact")
+  contactsAsUser      Contact[]     @relation("ContactUser")
+  devices             Device[]
+  files               File[]
+  identities          Identity?
+  invites             Invite[]
+  keyBackups          KeyBackup?
+  members             Member[]
+  messages            Message[]
+  oneTimeCodes        OneTimeCode[]
+  passkeys            Passkey[]
+  pins                Pin[]
+  pollVotes           PollVote[]
+  promises            Pledge[]
+  reactions           Reaction[]
+  reportsAsAnsweredBy Report[]      @relation("ReportAnsweredBy")
+  reportsAsReported   Report[]      @relation("ReportReported")
+  reportsAsReporter   Report[]      @relation("ReportReporter")
+  stars               Star[]
+  twoStep             TwoStep?
+
+  @@map("users")
+}

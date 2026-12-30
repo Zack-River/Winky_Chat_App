@@ -1,0 +1,25 @@
+name: Test
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - name: Prepare
+        # The containers work as user 1000, and this machine's own user is another one.
+        run: |
+          { echo "DB_PASSWORD=$(openssl rand -hex 12)"; echo "APP_KEY=$(openssl rand -hex 32)"; } > .env
+          sudo chown -R 1000:1000 .
+          sudo docker compose run --rm --no-deps -T api sh -c 'npm ci && npx prisma generate'
+          sudo docker compose up -d --wait postgres redis
+      - name: The same checks as on a developer's computer
+        run: sudo env "PATH=$PATH" sh scripts/check.sh 1
