@@ -72,7 +72,7 @@ Visit `http://127.0.0.1:5500` (or your dev server URL) and join the chat!
 
 ## 🤝 License
 
-This project is free to use under the [MIT License](LICENSE).
+All rights reserved. The code is here to read, not to use. See [LICENSE](LICENSE).
 
 ---
 
