@@ -90,3 +90,42 @@ Each step has its cases written first. The next step begins only when every case
 - P5-10 Search works on the device, and forgives hamzas, marks and half-typed words
 - P5-11 A sudden stop never leaves a hole: what is noted as held is stored
 - P5-12 A new device of somebody without a chat starts empty and ready
+
+## Step 6: groups
+
+- P6-01 A group is made with its people, and those who do not allow it are named
+- P6-02 Someone new reads from there on, and nothing before
+- P6-03 Someone taken out reads nothing after, hears nothing, and cannot write
+- P6-04 Every change of members starts a new round, so a message locked for the old ones is refused
+- P6-05 Only admins change the group, and only the owner changes admins
+- P6-06 A group always has one owner, also when owners leave or delete their account
+- P6-07 A link lets people in until it is used up, over, or replaced
+- P6-08 When joining needs approval, or someone was taken out before, an admin decides
+- P6-09 When only admins may write, a member can only read
+- P6-10 Members coming, going and writing at the same moment never disagree about who read what
+- P6-11 A poll counts one vote for each person and choice, and it can be changed
+- P6-12 Everyone in a group reads everyone
+- P6-13 With the server on their side, someone new still cannot open what came before
+- P6-14 With the server on their side, someone taken out still cannot open what came after
+- P6-15 A message written while the members change reaches exactly those who are in it
+- P6-16 A poll shows its question and votes to members, and the server never sees the question
+
+## Step 7: files, and the rest of chat
+
+- P7-01 Only the writer edits, within an hour, and the other side hears it
+- P7-02 A message deleted for everyone leaves nothing behind but its place
+- P7-03 Each person has one locked reaction, which can be changed and taken back
+- P7-04 A device that was away hears each changed message once, and only what it may see
+- P7-05 A star is mine alone, on all my devices
+- P7-06 A locked file reaches only those who may read its message
+- P7-07 A forwarded file lives on when the first message is deleted
+- P7-08 Messages disappear on time, with their files, for both sides
+- P7-09 A photo is a real picture, and follows its owner's rule
+- P7-10 Pins are for everyone in the chat, ten at most
+- P7-11 An edit, a reaction and a deletion show on the other side, also after being away
+- P7-12 A reaction or edit that the server gives to somebody else or another message is not shown
+- P7-13 A file arrives whole, was locked on the way, and stays on the device
+- P7-14 A file sent without a connection leaves later, and a changed one is refused
+- P7-15 Forwarding sends the words and the file to another chat, without saying who wrote them
+- P7-16 A message whose time is over goes from the device by itself
+- P7-17 A star shows on my other device

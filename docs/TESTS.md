@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-100 tests, 0 failed. Checked up to step 5.
+133 tests, 0 failed. Checked up to step 7.
 
 ## Step 1
 
@@ -101,3 +101,46 @@ Written by `scripts/step.mjs`. Do not edit.
 | P5-10 | Search works on the device, and forgives hamzas, marks and half-typed words | 1 | Passed |
 | P5-11 | A sudden stop never leaves a hole: what is noted as held is stored | 1 | Passed |
 | P5-12 | A new device of somebody without a chat starts empty and ready | 1 | Passed |
+
+## Step 6
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P6-01 | A group is made with its people, and those who do not allow it are named | 1 | Passed |
+| P6-02 | Someone new reads from there on, and nothing before | 1 | Passed |
+| P6-03 | Someone taken out reads nothing after, hears nothing, and cannot write | 1 | Passed |
+| P6-04 | Every change of members starts a new round, so a message locked for the old ones is refused | 1 | Passed |
+| P6-05 | Only admins change the group, and only the owner changes admins | 1 | Passed |
+| P6-06 | A group always has one owner, also when owners leave or delete their account | 1 | Passed |
+| P6-07 | A link lets people in until it is used up, over, or replaced | 1 | Passed |
+| P6-08 | When joining needs approval, or someone was taken out before, an admin decides | 1 | Passed |
+| P6-09 | When only admins may write, a member can only read | 1 | Passed |
+| P6-10 | Members coming, going and writing at the same moment never disagree about who read what | 1 | Passed |
+| P6-11 | A poll counts one vote for each person and choice, and it can be changed | 1 | Passed |
+| P6-12 | Everyone in a group reads everyone | 1 | Passed |
+| P6-13 | With the server on their side, someone new still cannot open what came before | 1 | Passed |
+| P6-14 | With the server on their side, someone taken out still cannot open what came after | 1 | Passed |
+| P6-15 | A message written while the members change reaches exactly those who are in it | 1 | Passed |
+| P6-16 | A poll shows its question and votes to members, and the server never sees the question | 1 | Passed |
+
+## Step 7
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P7-01 | Only the writer edits, within an hour, and the other side hears it | 1 | Passed |
+| P7-02 | A message deleted for everyone leaves nothing behind but its place | 1 | Passed |
+| P7-03 | Each person has one locked reaction, which can be changed and taken back | 1 | Passed |
+| P7-04 | A device that was away hears each changed message once, and only what it may see | 1 | Passed |
+| P7-05 | A star is mine alone, on all my devices | 1 | Passed |
+| P7-06 | A locked file reaches only those who may read its message | 1 | Passed |
+| P7-07 | A forwarded file lives on when the first message is deleted | 1 | Passed |
+| P7-08 | Messages disappear on time, with their files, for both sides | 1 | Passed |
+| P7-09 | A photo is a real picture, and follows its owner's rule | 1 | Passed |
+| P7-10 | Pins are for everyone in the chat, ten at most | 1 | Passed |
+| P7-11 | An edit, a reaction and a deletion show on the other side, also after being away | 1 | Passed |
+| P7-12 | A reaction or edit that the server gives to somebody else or another message is not shown | 1 | Passed |
+| P7-13 | A file arrives whole, was locked on the way, and stays on the device | 1 | Passed |
+| P7-14 | A file sent without a connection leaves later, and a changed one is refused | 1 | Passed |
+| P7-15 | Forwarding sends the words and the file to another chat, without saying who wrote them | 1 | Passed |
+| P7-16 | A message whose time is over goes from the device by itself | 1 | Passed |
+| P7-17 | A star shows on my other device | 1 | Passed |

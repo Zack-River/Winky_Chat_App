@@ -27,7 +27,7 @@ test('P3-01 a person is found by the whole username only', async () => {
   });
   expect((await browser.get('/people/findabl')).status).toBe(404);
   const { body } = await browser.get('/people/findable');
-  expect(Object.keys(body).sort()).toEqual(['about', 'displayName', 'id', 'isDeleted', 'username']);
+  expect(Object.keys(body).sort()).toEqual(['about', 'displayName', 'id', 'isDeleted', 'photo', 'username']);
 });
 
 test('P3-02 two people have one chat, even when both open it at the same moment', async () => {

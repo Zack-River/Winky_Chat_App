@@ -16,8 +16,9 @@ interface Shape extends DBSchema {
   messages: {
     key: [number, number];
     value: Message;
-    indexes: { client: [number, string]; words: string; waiting: [number, string] };
+    indexes: { client: [number, string]; words: string; waiting: [number, number]; disappears: string };
   };
+  files: { key: string; value: Blob };
   outbox: { key: number; value: Outgoing };
   notes: { key: string; value: unknown };
 }
@@ -34,7 +35,9 @@ export class Store {
         const messages = fresh.createObjectStore('messages', { keyPath: ['chatId', 'number'] });
         messages.createIndex('client', ['chatId', 'clientId'], { unique: true });
         messages.createIndex('words', 'words', { multiEntry: true });
-        messages.createIndex('waiting', ['chatId', 'reading']);
+        messages.createIndex('waiting', ['chatId', 'waits']);
+        messages.createIndex('disappears', 'disappearsAt');
+        fresh.createObjectStore('files');
         fresh.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true });
         fresh.createObjectStore('notes');
       },
@@ -57,11 +60,12 @@ export class Store {
 
   /** Messages and the note of what is held change together, so a crash never leaves a hole. */
   async putMessages(messages: Message[], held?: Held, sentClientIds: string[] = []): Promise<void> {
-    const tx = this.db.transaction(['messages', 'held', 'outbox'], 'readwrite');
+    const tx = this.db.transaction(['messages', 'held', 'outbox', 'files'], 'readwrite');
     const store = tx.objectStore('messages');
     for (const message of messages) {
       const known = await store.get([message.chatId, message.number]);
       if (known && known.version > message.version) continue;
+      if (message.isDeleted) for (const { id } of known?.content?.files ?? []) await tx.objectStore('files').delete(id);
       // A message that is open here stays open, even when it comes again without a key.
       const isBetter =
         known?.reading === 'open' &&
@@ -102,7 +106,7 @@ export class Store {
     return page.toReversed();
   }
 
-  waiting = (chatId: number) => this.db.getAllFromIndex('messages', 'waiting', [chatId, 'waiting']);
+  waiting = (chatId: number) => this.db.getAllFromIndex('messages', 'waiting', [chatId, 1]);
 
   /** Messages that hold every typed word. The last one may be half typed. */
   async search(text: string, chatId?: number, most = 100): Promise<Message[]> {
@@ -128,6 +132,27 @@ export class Store {
 
   async clear(chatId: number, upTo: number): Promise<void> {
     await this.db.delete('messages', IDBKeyRange.bound([chatId, 0], [chatId, upTo]));
+  }
+
+  file = (id: string) => this.db.get('files', id);
+  putFile = (id: string, blob: Blob) => this.db.put('files', blob, id);
+
+  /** Takes away messages whose time is over. */
+  async expire(now = Date.now()): Promise<number[]> {
+    const tx = this.db.transaction(['messages', 'files'], 'readwrite');
+    const chats = new Set<number>();
+    const due = IDBKeyRange.upperBound(new Date(now).toISOString());
+    for (
+      let row = await tx.objectStore('messages').index('disappears').openCursor(due);
+      row;
+      row = await row.continue()
+    ) {
+      chats.add(row.value.chatId);
+      for (const { id } of row.value.content?.files ?? []) await tx.objectStore('files').delete(id);
+      await row.delete();
+    }
+    await tx.done;
+    return [...chats];
   }
 
   outbox = () => this.db.getAll('outbox');

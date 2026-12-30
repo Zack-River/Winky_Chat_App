@@ -21,12 +21,13 @@ const Marks = z.object({ delivered: id, read: id }).partial();
 const Sending = z
   .object({
     clientId: z.uuid(),
-    kind: z.enum(['MESSAGE', 'WINK']).default('MESSAGE'),
+    kind: z.enum(['MESSAGE', 'WINK', 'POLL']).default('MESSAGE'),
     keyRound: id,
     body: Locked.nullable().default(null),
     replyTo: id.nullable().default(null),
+    files: z.array(z.uuid()).max(20).default([]),
   })
-  .refine(({ kind, body }) => (kind === 'MESSAGE') === (body !== null), { path: ['body'], message: 'must_be_locked' });
+  .refine(({ kind, body }) => (kind !== 'WINK') === (body !== null), { path: ['body'], message: 'must_be_locked' });
 const Page = z.object({
   before: queryId.optional(),
   after: z.coerce.number().int().min(0).optional(),

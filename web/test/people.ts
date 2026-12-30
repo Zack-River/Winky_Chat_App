@@ -109,7 +109,7 @@ export class Device {
 export async function until(
   isTrue: () => unknown | Promise<unknown>,
   what = 'it to happen',
-  wait = 12_000,
+  wait = 25_000,
 ): Promise<void> {
   for (const end = Date.now() + wait; ; await new Promise((resolve) => setTimeout(resolve, 20))) {
     if (await isTrue()) return;

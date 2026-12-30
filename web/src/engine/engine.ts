@@ -2,11 +2,26 @@ import type { Socket } from 'socket.io-client';
 import { type Api, Refusal } from './api.ts';
 import { type Approval, Crypto, type Standing } from './crypto.ts';
 import { type Held, Store } from './store.ts';
-import type { Account, Chat, Contact, Content, Envelope, Message, Outgoing } from './types.ts';
+import type {
+  Account,
+  Attached,
+  Chat,
+  Contact,
+  Content,
+  Envelope,
+  FileRef,
+  Locked,
+  Message,
+  Outgoing,
+  Reading,
+  Role,
+  Settings,
+} from './types.ts';
 import { wordsOf } from './words.ts';
 
 const pageSize = 50;
 const messageType = 'winky.message';
+const reactionType = 'winky.reaction';
 
 export interface Presence {
   userId: number;
@@ -48,6 +63,8 @@ const mix = (n: number) => new Promise((resolve) => setTimeout(resolve, n * (0.5
 export class Engine {
   readonly chats = new Map<number, Chat>();
   readonly held = new Map<number, Held>();
+  /** "chat:number" of the messages I starred. */
+  stars = new Set<string>();
   outbox: Outgoing[] = [];
   contacts: Contact[] = [];
   standing: Standing = 'ready';
@@ -60,6 +77,7 @@ export class Engine {
   private again = false;
   private failures = 0;
   private sending?: Promise<void>;
+  private sweep?: ReturnType<typeof setInterval>;
   private retry?: ReturnType<typeof setTimeout>;
 
   private constructor(
@@ -88,6 +106,7 @@ export class Engine {
     for (const held of await store.allHeld()) engine.held.set(held.chatId, held);
     engine.outbox = await store.outbox();
     engine.contacts = (await store.note<Contact[]>('contacts')) ?? [];
+    engine.stars = new Set(await store.note<string[]>('stars'));
     engine.standing = (await store.note<Standing>('standing')) ?? 'needs_approval';
     crypto.onKeys = (ids) => void engine.openWaiting(ids).catch(() => undefined);
     crypto.onApproval = (approval) => engine.tell('approval', approval);
@@ -106,6 +125,8 @@ export class Engine {
   }
 
   start(): void {
+    this.sweep = setInterval(() => void this.expire(), 20_000);
+    void this.expire();
     const socket = (this.socket = this.parts.connect());
     socket.on('ready', () => this.setConnected(true));
     socket.on('disconnect', (reason) => {
@@ -121,7 +142,8 @@ export class Engine {
       this.crypto.peopleChanged([userId]);
       if (userId === this.account.id) void this.checkStanding().catch(() => undefined);
     });
-    socket.on('mail', () => void this.crypto.receive().catch(() => undefined));
+    socket.on('mail', () => void this.takeMail());
+    socket.on('star', ({ chatId, number, isOn }) => void this.keepStar(`${chatId}:${number}`, isOn));
     socket.on('typing', (data) => this.tell('typing', data));
     socket.on('presence', (data) => this.tell('presence', data));
   }
@@ -129,6 +151,7 @@ export class Engine {
   close(): void {
     this.isClosed = true;
     clearTimeout(this.retry);
+    clearInterval(this.sweep);
     this.socket?.close();
     this.crypto.close();
     this.store.close();
@@ -188,6 +211,8 @@ export class Engine {
       const answer = await this.api.post<{
         chats: Chat[];
         messages: Envelope[];
+        changed: Envelope[];
+        stars: [number, number][];
         from: Record<string, number>;
         more: boolean;
       }>('/sync', { have });
@@ -200,6 +225,10 @@ export class Engine {
       const byChat = Map.groupBy(answer.messages, ({ chatId }) => chatId);
       for (const [chatId, envelopes] of byChat)
         await this.inLine(() => this.takeIn(chatId, envelopes, answer.from[chatId]));
+      const changed = Map.groupBy(answer.changed, ({ chatId }) => chatId);
+      for (const chat of answer.chats) await this.inLine(() => this.takeChanges(chat, changed.get(chat.id) ?? []));
+      this.stars = new Set(answer.stars.map(([chatId, number]) => `${chatId}:${number}`));
+      await this.store.putNote('stars', [...this.stars]);
       this.tell('chats');
       more = answer.more;
     }
@@ -237,6 +266,17 @@ export class Engine {
     this.tell('messages', { chatId });
   }
 
+  /** Edits, reactions and the like in messages that this device already has. Runs in line. */
+  private async takeChanges({ id, lastChange }: Chat, envelopes: Envelope[]): Promise<void> {
+    const held = this.held.get(id);
+    if (!held || held.change >= lastChange) return;
+    const known = envelopes.filter(({ number }) => number >= held.from && number <= held.to);
+    const next = { ...held, change: lastChange };
+    await this.store.putMessages(await Promise.all(known.map((envelope) => this.unlock(envelope))), next);
+    this.held.set(id, next);
+    if (known.length) this.tell('messages', { chatId: id });
+  }
+
   /** One page that ends before a number, oldest first. It comes from the server when it is not here. */
   async page(chatId: number, before = Infinity): Promise<Message[]> {
     const read = () => this.store.page(chatId, before, pageSize, this.held.get(chatId)?.from ?? 0);
@@ -262,7 +302,12 @@ export class Engine {
     const isTaken = await this.inLine(async () => {
       const to = this.held.get(chatId)?.to ?? 0;
       const chat = this.chats.get(chatId);
-      if (number <= to) return true;
+      if (number <= to) {
+        await this.store.putMessages([await this.unlock(envelope)]);
+        this.tell('messages', { chatId });
+        this.tell('chats');
+        return true;
+      }
       // Something before it is missing, or the chat is new here.
       if (!chat || number !== to + 1) return false;
       await this.takeIn(chatId, [envelope]);
@@ -278,14 +323,38 @@ export class Engine {
 
   /** Reads what a message says, and refuses it when it was moved, copied or changed on the way. */
   private async unlock(envelope: Envelope): Promise<Message> {
-    const closed: Message = { ...envelope, content: null, reading: 'open', isSure: true, words: [] };
-    if (!envelope.body) return closed;
+    const { clientId, chatId } = envelope;
+    const reactions = await Promise.all(
+      envelope.reactions.map(async ({ userId, emoji }) => {
+        const opened = await this.crypto.open({ chatId, senderId: userId }, emoji, reactionType);
+        if (opened.state === 'waiting') return { userId, emoji };
+        // It names the message it belongs to, so it cannot be moved to another one.
+        const isReal = opened.state === 'open' && opened.content.clientId === clientId;
+        return isReal ? { userId, emoji, text: String(opened.content.emoji) } : undefined;
+      }),
+    );
+    const base = { ...envelope, reactions: reactions.filter((one) => one !== undefined) };
+    const show = (reading: Reading, more: Partial<Message> = {}, mayChange = reading === 'waiting'): Message => ({
+      ...base,
+      content: null,
+      isSure: true,
+      words: [],
+      ...more,
+      reading,
+      waits: mayChange || base.reactions.some(({ text }) => !text) ? 1 : 0,
+    });
+    if (!envelope.body) return show('open');
     const opened = await this.crypto.open(envelope, envelope.body, messageType);
-    if (opened.state !== 'open') return { ...closed, reading: opened.state };
-    const { clientId, replyTo, kind, content } = opened.content;
-    if (clientId !== envelope.clientId || replyTo !== envelope.replyTo || kind !== envelope.kind)
-      return { ...closed, reading: 'broken' };
-    return { ...closed, content, isSure: opened.isSure, words: wordsOf(content.text) };
+    if (opened.state === 'waiting') return show('waiting');
+    if (opened.state === 'broken') return show('broken', {}, opened.mayChange);
+    const { replyTo, kind, content } = opened.content;
+    // The answered message may be gone from the server by now. A different one means somebody changed it.
+    const isSame = replyTo === envelope.replyTo || envelope.replyTo === null || envelope.replyTo === undefined;
+    if (opened.content.clientId !== clientId || kind !== envelope.kind || !isSame) return show('broken');
+    const words = wordsOf(
+      [content.text, content.poll?.question, ...(content.files ?? []).map((one: FileRef) => one.name)].join(' '),
+    );
+    return show('open', { content, isSure: opened.isSure, words, replyTo });
   }
 
   /** Keys came: messages that waited for them can be read now. */
@@ -294,13 +363,25 @@ export class Engine {
       for (const chatId of chatIds) {
         const waiting = await this.store.waiting(chatId);
         const tried = await Promise.all(waiting.map((message) => this.unlock(message)));
-        const opened = tried.filter(({ reading }) => reading !== 'waiting');
-        if (!opened.length) continue;
-        await this.store.putMessages(opened);
+        const better = tried.filter(
+          (one, at) => one.reading !== waiting[at].reading || one.waits !== waiting[at].waits,
+        );
+        if (!better.length) continue;
+        await this.store.putMessages(better);
         this.tell('messages', { chatId });
         this.tell('chats');
       }
     });
+  }
+
+  /** New keys are here. When that fails, a full catch-up tries again until it works. */
+  private takeMail = () =>
+    this.crypto.receive().catch(() => {
+      if (this.isConnected) void this.sync();
+    });
+
+  private async expire(): Promise<void> {
+    for (const chatId of await this.inLine(() => this.store.expire())) this.tell('messages', { chatId });
   }
 
   // ---- Chats
@@ -420,16 +501,19 @@ export class Engine {
   async send(
     chatId: number,
     content: Content | null,
-    { replyTo = null, kind = 'MESSAGE' as Outgoing['kind'] }: { replyTo?: number | null; kind?: Outgoing['kind'] } = {},
+    more: Pick<Partial<Outgoing>, 'replyTo' | 'kind' | 'files'> = {},
   ): Promise<void> {
-    await this.store.addOutgoing({
+    const createdAt = new Date().toISOString();
+    const row = {
       chatId,
       clientId: crypto.randomUUID(),
-      kind,
+      kind: 'MESSAGE' as const,
       content,
-      replyTo,
-      createdAt: new Date().toISOString(),
-    });
+      replyTo: null,
+      createdAt,
+      ...more,
+    };
+    await this.store.addOutgoing(row);
     await this.readOutbox();
     void this.empty();
   }
@@ -478,22 +562,33 @@ export class Engine {
   }
 
   private async sendOne(row: Outgoing): Promise<void> {
-    const { chatId, clientId, kind, content, replyTo } = row;
+    const { chatId, clientId, kind, replyTo } = row;
+    const files = await this.sendFiles(row);
+    const content = files.length ? { ...row.content, files } : row.content;
+    const path = `/chats/${chatId}/messages`;
+    const ids = files.map(({ id }) => id);
+    const envelope = await this.locked(
+      chatId,
+      messageType,
+      content && { clientId, kind, replyTo, content },
+      (body, keyRound) => this.api.post<Envelope>(path, { clientId, kind, keyRound, body, replyTo, files: ids }),
+    );
+    await this.inLine(() => this.sent(envelope, content));
+  }
+
+  /** Locks something for a chat and sends it. When somebody's devices changed since, it looks again and repeats. */
+  private async locked<T>(
+    chatId: number,
+    type: string,
+    content: object | null,
+    send: (body: Locked | null, keyRound: number) => Promise<T>,
+  ): Promise<T> {
     for (let round = 0; ; round++) {
       const chat = this.chats.get(chatId);
       if (!chat) throw new Refusal('not_found', 404);
-      const body = content && (await this.lockFor(chat, messageType, { clientId, kind, replyTo, content }));
       try {
-        const envelope = await this.api.post<Envelope>(`/chats/${chatId}/messages`, {
-          clientId,
-          kind,
-          keyRound: chat.keyRound,
-          body,
-          replyTo,
-        });
-        return await this.inLine(() => this.sent(envelope, content));
+        return await send(content && (await this.lockFor(chat, type, content)), chat.keyRound);
       } catch (error) {
-        // Somebody's devices changed since. Look again and lock it for the devices there are now.
         if ((error as Refusal).code !== 'keys_changed' || round === 5) throw error;
         await this.keysChanged(chatId);
       }
@@ -513,6 +608,10 @@ export class Engine {
           (state === 'ACTIVE' || (state === 'REQUESTED' && chat.kind === 'DIRECT')) && !person.isDeleted,
       )
       .map(({ person }) => person.id);
+    const key = `round:${chat.id}`;
+    const round = await this.store.note<number>(key);
+    if (round !== undefined && round !== chat.keyRound) await this.crypto.renew(chat.id);
+    if (round !== chat.keyRound) await this.store.putNote(key, chat.keyRound);
     const body = await this.crypto.lock(chat.id, ids, type, content);
     if ((await this.crypto.replaced(ids)).length) throw new Refusal('identity_replaced', 409);
     return body;
@@ -520,7 +619,16 @@ export class Engine {
 
   private async sent(envelope: Envelope, content: Content | null): Promise<void> {
     const { chatId, number, clientId } = envelope;
-    const message: Message = { ...envelope, content, reading: 'open', isSure: true, words: wordsOf(content?.text) };
+    const message: Message = {
+      ...envelope,
+      content,
+      reading: 'open',
+      isSure: true,
+      waits: 0,
+      words: wordsOf(
+        [content?.text, content?.poll?.question, ...(content?.files ?? []).map(({ name }) => name)].join(' '),
+      ),
+    };
     const held = this.held.get(chatId);
     const to = held?.to ?? 0;
     const isNext = number === to + 1;
@@ -539,6 +647,138 @@ export class Engine {
     }
     this.tell('messages', { chatId });
     if (number > to + 1) void this.sync();
+  }
+
+  // ---- After sending. These need a connection.
+
+  private update = async (envelope: Envelope): Promise<void> => {
+    await this.inLine(async () => this.store.putMessages([await this.unlock(envelope)]));
+    this.tell('messages', { chatId: envelope.chatId });
+    this.tell('chats');
+  };
+
+  private at = ({ chatId, number }: Envelope) => `/chats/${chatId}/messages/${number}`;
+
+  async edit(message: Message, text: string): Promise<void> {
+    const { clientId, kind, replyTo } = message;
+    const content = { ...message.content, text };
+    await this.update(
+      await this.locked(message.chatId, messageType, { clientId, kind, replyTo, content }, (body, keyRound) =>
+        this.api.patch<Envelope>(this.at(message), { keyRound, body }),
+      ),
+    );
+  }
+
+  remove = async (message: Message) => this.update(await this.api.send<Envelope>('DELETE', this.at(message)));
+
+  async react(message: Message, emoji: string | null): Promise<void> {
+    const { chatId, clientId } = message;
+    await this.update(
+      await this.locked(chatId, reactionType, emoji === null ? null : { clientId, emoji }, (body, keyRound) =>
+        this.api.put<Envelope>(`${this.at(message)}/reaction`, { keyRound, emoji: body }),
+      ),
+    );
+  }
+
+  vote = async (message: Message, choices: number[]) =>
+    this.update(await this.api.put<Envelope>(`${this.at(message)}/votes`, { choices }));
+
+  pin = async (message: Message, isOn: boolean) =>
+    this.update(await this.api.send<Envelope>(isOn ? 'PUT' : 'DELETE', `${this.at(message)}/pin`));
+
+  async star(message: Message, isOn: boolean): Promise<void> {
+    await this.api.send(isOn ? 'PUT' : 'DELETE', `${this.at(message)}/star`);
+    await this.keepStar(`${message.chatId}:${message.number}`, isOn);
+  }
+
+  private async keepStar(key: string, isOn: boolean): Promise<void> {
+    if (isOn) this.stars.add(key);
+    else this.stars.delete(key);
+    await this.store.putNote('stars', [...this.stars]);
+    this.tell('messages', { chatId: Number(key.split(':')[0]) });
+  }
+
+  /** The same words and files in other chats. A file is copied on the server, still locked. */
+  async forward({ content }: Message, chatIds: number[]): Promise<void> {
+    if (!content) return;
+    const { mentions: _, files = [], ...rest } = content;
+    for (const chatId of chatIds) {
+      const attached: Attached[] = [];
+      for (const { id: old, ...file } of files) {
+        const id = crypto.randomUUID();
+        await this.api.post(`/files/${old}/copy`, { chatId, id });
+        attached.push({ ...file, blob: new Blob(), sent: { ...file, id } });
+      }
+      await this.send(chatId, { ...rest, isForwarded: true }, { files: attached });
+    }
+  }
+
+  // ---- Files
+
+  /** Each file is remembered as sent before the next one starts, so a cut costs one file at most. */
+  private async sendFiles(row: Outgoing): Promise<FileRef[]> {
+    for (const file of row.files ?? []) {
+      if (file.sent) continue;
+      const { blob, sent: _, ...facts } = file;
+      const { bytes, key } = this.crypto.lockFile(new Uint8Array(await blob.arrayBuffer()));
+      const id = crypto.randomUUID();
+      await this.api.put(`/chats/${row.chatId}/files/${id}`, new Blob([bytes]));
+      await this.store.putFile(id, blob);
+      file.sent = { ...facts, id, size: blob.size, key };
+      await this.store.putOutgoing(row);
+    }
+    return (row.files ?? []).map(({ sent }) => sent!);
+  }
+
+  /** From this device, or from the server the first time. */
+  async file({ id, key, type }: FileRef): Promise<Blob> {
+    const known = await this.store.file(id);
+    if (known) return known.type === type ? known : new Blob([known], { type });
+    const bytes = new Uint8Array(await this.api.get<ArrayBuffer>(`/files/${id}`));
+    const blob = new Blob([this.crypto.openFile(bytes, key)], { type });
+    await this.store.putFile(id, blob);
+    return blob;
+  }
+
+  // ---- Groups
+
+  async createGroup(
+    title: string,
+    userIds: number[],
+    about: string | null = null,
+  ): Promise<{ chat: Chat; refused: number[] }> {
+    const answer = await this.api.post<{ chat: Chat; refused: number[] }>('/chats/groups', { title, about, userIds });
+    await this.keepChat(answer.chat);
+    void this.sync();
+    return answer;
+  }
+
+  async addMembers(chatId: number, userIds: number[]): Promise<number[]> {
+    const { chat, refused } = await this.api.post<{ chat: Chat; refused: number[] }>(`/chats/${chatId}/members`, {
+      userIds,
+    });
+    await this.keepChat(chat);
+    return refused;
+  }
+
+  letIn = async (chatId: number, userId: number) =>
+    this.keepChat(await this.api.post<Chat>(`/chats/${chatId}/members/${userId}/let-in`));
+  removeMember = async (chatId: number, userId: number) =>
+    this.keepChat(await this.api.send<Chat>('DELETE', `/chats/${chatId}/members/${userId}`));
+  setRole = async (chatId: number, userId: number, role: Role) =>
+    this.keepChat(await this.api.put<Chat>(`/chats/${chatId}/members/${userId}/role`, { role }));
+  settings = async (chatId: number, settings: Settings) =>
+    this.keepChat(await this.api.patch<Chat>(`/chats/${chatId}`, settings));
+
+  async leave(chatId: number): Promise<void> {
+    await this.api.post(`/chats/${chatId}/leave`);
+    await this.refreshChat(chatId);
+  }
+
+  async joinGroup(code: string): Promise<Chat> {
+    const chat = await this.keepChat(await this.api.post<Chat>('/chats/links/join', { code }));
+    void this.sync();
+    return chat;
   }
 
   // ---- This device

@@ -6,9 +6,28 @@ import { digestBytes, randomToken } from '../common/secret.js';
 import { DatabaseService, type Tx } from '../database/database.service.js';
 
 /** The part of a person that anyone who finds them may see. */
-export const card = { id: true, username: true, displayName: true, about: true, deletedAt: true } as const;
-type Card = { id: number; username: string; displayName: string; about: string | null; deletedAt: Date | null };
-export const showCard = ({ deletedAt, ...rest }: Card) => ({ ...rest, isDeleted: deletedAt !== null });
+export const card = {
+  id: true,
+  username: true,
+  displayName: true,
+  about: true,
+  photoPath: true,
+  deletedAt: true,
+} as const;
+type Card = {
+  id: number;
+  username: string;
+  displayName: string;
+  about: string | null;
+  photoPath: string | null;
+  deletedAt: Date | null;
+};
+/** `photo` changes with the picture, so a browser knows when to ask for the new one. */
+export const showCard = ({ deletedAt, photoPath, ...rest }: Card) => ({
+  ...rest,
+  photo: photoPath && photoPath.slice(-12),
+  isDeleted: deletedAt !== null,
+});
 
 type Rule = 'seeLastSeen' | 'seePhoto' | 'addToGroups';
 

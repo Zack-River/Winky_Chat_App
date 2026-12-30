@@ -14,6 +14,12 @@ export async function createApp(module: Type = AppModule, logger?: LogLevel[]): 
     bodyLimit: 512 * 1024,
     genReqId: () => randomUUID(),
   });
+  // Files pass through to the disk as they arrive.
+  adapter
+    .getInstance()
+    .addContentTypeParser('application/octet-stream', { bodyLimit: 101 * 1024 * 1024 }, (_request, body, done) =>
+      done(null, body),
+    );
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, { abortOnError: false, logger });
 
   app.setGlobalPrefix('api');

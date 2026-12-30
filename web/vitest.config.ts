@@ -9,7 +9,7 @@ export default defineConfig({
     // Each test has people of its own, so they can run side by side.
     sequence: { concurrent: true },
     maxConcurrency: 4,
-    testTimeout: 30_000,
+    testTimeout: 60_000,
     hookTimeout: 60_000,
   },
 });

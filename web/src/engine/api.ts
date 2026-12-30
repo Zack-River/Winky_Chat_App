@@ -29,7 +29,10 @@ export class Api {
     const init: RequestInit = {
       method,
       signal: signal ?? AbortSignal.timeout(isRaw ? 600_000 : 20_000),
-      headers: body === undefined || isRaw ? {} : { 'content-type': 'application/json' },
+      headers:
+        body === undefined || isRaw
+          ? { 'content-type': 'application/octet-stream' }
+          : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : isRaw ? body : JSON.stringify(body),
     };
     const answer = await this.fetch(`${this.base}/api${path}`, init).catch(() => {

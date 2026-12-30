@@ -273,10 +273,14 @@ export class KeysService implements OnModuleInit {
   /** Me, and those I share a chat with. Keys of others are none of my business. */
   private async near(me: Actor, ids: number[]): Promise<number[]> {
     const wanted = [...new Set(ids)].filter((id) => id > 0);
+    // Who only asked to join a group is not in it yet.
     const rows = await this.database.$queryRaw<{ user_id: number }[]>`
       SELECT DISTINCT other.user_id FROM members mine
-      JOIN members other ON other.chat_id = mine.chat_id AND other.state IN ('ACTIVE', 'REQUESTED')
-      WHERE mine.user_id = ${me.id} AND mine.state IN ('ACTIVE', 'REQUESTED') AND other.user_id = ANY(${wanted}::int[])`;
+      JOIN chats c ON c.id = mine.chat_id
+      JOIN members other ON other.chat_id = c.id
+        AND (other.state = 'ACTIVE' OR (other.state = 'REQUESTED' AND c.kind = 'DIRECT'))
+      WHERE mine.user_id = ${me.id} AND (mine.state = 'ACTIVE' OR (mine.state = 'REQUESTED' AND c.kind = 'DIRECT'))
+        AND other.user_id = ANY(${wanted}::int[])`;
     const near = rows.map(({ user_id: id }) => id);
     return wanted.includes(me.id) && !near.includes(me.id) ? [...near, me.id] : near;
   }

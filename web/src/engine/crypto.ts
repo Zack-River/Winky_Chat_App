@@ -1,10 +1,12 @@
 import {
+  Attachment,
   BackupDecryptionKey,
   CollectStrategy,
   DecryptionErrorCode,
   DecryptionSettings,
   DeviceId,
   DeviceLists,
+  EncryptedAttachment,
   EncryptionSettings,
   HistoryVisibility,
   initAsync,
@@ -38,7 +40,10 @@ interface Request {
   txn_id?: string;
 }
 
-export type Opened = { state: 'open'; content: Record<string, any>; isSure: boolean } | { state: 'waiting' | 'broken' };
+export type Opened =
+  | { state: 'open'; content: Record<string, any>; isSure: boolean }
+  | { state: 'waiting' }
+  | { state: 'broken'; mayChange?: boolean };
 
 /** Whether this device may take part: its owner has vouched for it, or still has to. */
 export type Standing = 'ready' | 'needs_approval';
@@ -90,6 +95,7 @@ export class Crypto {
   /** Publishes this device's keys, takes waiting mail, and says whether the device is approved. */
   async start(): Promise<Standing> {
     await this.alone(async () => {
+      this.asked.clear();
       await this.machine.markAllTrackedUsersAsDirty();
       await this.machine.updateTrackedUsers(users([this.me.id]));
       await this.carry();
@@ -207,6 +213,9 @@ export class Crypto {
 
   // ---- Messages
 
+  /** The next message gets a new key. A device that just came can then be sure who made it. */
+  renew = (chatId: number) => this.alone(() => this.machine.invalidateGroupSession(new RoomId(roomName(chatId))));
+
   /** Locks something for the approved devices that the members have right now. */
   lock(chatId: number, memberIds: number[], type: string, content: object): Promise<Locked> {
     return this.alone(async () => {
@@ -275,7 +284,9 @@ export class Crypto {
           () => ({ state: 'broken' }),
         );
       default:
-        return typeof result === 'object' ? result : { state: 'broken' };
+        if (typeof result === 'object') return result;
+        // Its sender may still be approved by their owner. Then it is worth another look.
+        return { state: 'broken', mayChange: result === DecryptionErrorCode.UnsignedSenderDevice };
     }
   }
 
@@ -285,6 +296,21 @@ export class Crypto {
   }
 
   // ---- Files
+
+  /** A file gets a key of its own, which travels inside the locked message. */
+  lockFile(bytes: Uint8Array): { bytes: Uint8Array<ArrayBuffer>; key: string } {
+    const locked = Attachment.encrypt(bytes);
+    return { bytes: new Uint8Array(locked.encryptedData), key: locked.mediaEncryptionInfo! };
+  }
+
+  /** Fails when a single bit is not what the sender locked. */
+  openFile(bytes: Uint8Array, key: string): Uint8Array<ArrayBuffer> {
+    try {
+      return new Uint8Array(Attachment.decrypt(new EncryptedAttachment(bytes, key)));
+    } catch {
+      throw new Refusal('file_broken', 422);
+    }
+  }
 
   // ---- People
 

@@ -2,7 +2,10 @@ import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 import { io, type Socket } from 'socket.io-client';
 import { createApp } from '../src/app.js';
@@ -45,6 +48,8 @@ export async function ownDatabase(): Promise<string> {
   const redis = new URL(process.env.REDIS_URL!);
   redis.pathname = `/${1 + (Number(process.env.VITEST_POOL_ID ?? 1) % 15)}`;
   process.env.REDIS_URL = redis.href;
+  process.env.FILES_PATH = await mkdtemp(join(tmpdir(), 'winky-'));
+  process.env.RUN_JOBS = 'false';
   return process.env.DATABASE_URL;
 }
 

@@ -17,13 +17,33 @@ const beforeAccepted = 3;
 
 export interface Sending {
   clientId: string;
-  kind: 'MESSAGE' | 'WINK';
+  kind: 'MESSAGE' | 'WINK' | 'POLL';
   keyRound: number;
   body: Locked | null;
   replyTo: number | null;
+  files: string[];
 }
 
-export const showMessage = (row: Message) => ({
+/** What others added to a message. */
+export const withExtras = {
+  reactions: { select: { userId: true, emojiLocked: true }, orderBy: { createdAt: 'asc' } },
+  pollVotes: { select: { userId: true, choice: true }, orderBy: [{ choice: 'asc' }, { userId: 'asc' }] },
+  pins: { select: { chatId: true } },
+} satisfies Prisma.MessageInclude;
+type Extras = Partial<Pick<Prisma.MessageGetPayload<{ include: typeof withExtras }>, keyof typeof withExtras>>;
+
+/** Leaves out messages whose time is over, even before the cleaning round takes them. */
+export const isThere = () =>
+  ({ OR: [{ disappearsAt: null }, { disappearsAt: { gt: new Date() } }] }) satisfies Prisma.MessageWhereInput;
+
+/** Whether this person may read this message. */
+export function sees({ chat, mine }: Place, message: Message): boolean {
+  const { gt, lte = Infinity } = window(mine);
+  const isIn = message.number > gt && message.number <= lte && !(chat.kind === 'GROUP' && mine.state === 'REQUESTED');
+  return isIn && !message.deletedAt && !(message.disappearsAt && message.disappearsAt <= new Date());
+}
+
+export const showMessage = (row: Message & Extras) => ({
   chatId: row.chatId,
   number: row.number,
   senderId: row.senderId,
@@ -38,6 +58,9 @@ export const showMessage = (row: Message) => ({
   editedAt: row.editedAt,
   isDeleted: row.deletedAt !== null,
   disappearsAt: row.disappearsAt,
+  reactions: (row.reactions ?? []).map((one) => ({ userId: one.userId, emoji: JSON.parse(one.emojiLocked) as Locked })),
+  votes: (row.pollVotes ?? []).map(({ userId, choice }) => ({ userId, choice })),
+  isPinned: !!row.pins?.length,
 });
 
 const Typing = z.object({ chatId: id });
@@ -72,15 +95,16 @@ export class MessagesService implements OnModuleInit {
     await this.limits.use('message', me.id);
     const result = await this.database.write(async (tx) => {
       const place = await this.chats.lock(tx, chatId, me.id);
-      const before = await tx.message.findUnique({ where: { chatId_clientId: { chatId, clientId: input.clientId } } });
+      const before = await tx.message.findUnique({
+        where: { chatId_clientId: { chatId, clientId: input.clientId } },
+        include: withExtras,
+      });
       if (before) {
         if (before.senderId !== me.id) throw new Problem('already_exists', 409);
         return { message: before, isNew: false };
       }
       await this.mayWrite(tx, place, me.id);
-      if (input.keyRound !== place.chat.keyRound) {
-        throw new Problem('keys_changed', 409, undefined, { keyRound: place.chat.keyRound });
-      }
+      this.mustKnowRound(place, input.keyRound);
       if (input.replyTo !== null) await this.mustSee(tx, place, input.replyTo);
       const message = await this.write(tx, place, {
         senderId: me.id,
@@ -90,6 +114,11 @@ export class MessagesService implements OnModuleInit {
         bodyLocked: input.body && JSON.stringify(input.body),
         replyTo: input.replyTo,
       });
+      if (input.files.length) {
+        const mine = { id: { in: input.files }, ownerId: me.id, chatId, messageNumber: null };
+        const { count } = await tx.file.updateMany({ where: mine, data: { messageNumber: message.number } });
+        if (count !== new Set(input.files).size) throw new Problem('file_missing', 422);
+      }
       return { message, isNew: true };
     });
     if (result.isNew) await this.tell(result.message, me.deviceId);
@@ -122,9 +151,14 @@ export class MessagesService implements OnModuleInit {
     return message;
   }
 
-  async tell(message: Message, exceptDevice?: number): Promise<void> {
+  async tell(message: Message & Extras, exceptDevice?: number): Promise<void> {
     const members = await this.database.member.findMany({
-      where: { chatId: message.chatId, state: { in: ['ACTIVE', 'REQUESTED'] }, fromNumber: { lt: message.number } },
+      where: {
+        chatId: message.chatId,
+        fromNumber: { lt: message.number },
+        // Whoever was just taken out still reads the line that says so.
+        OR: [{ state: 'ACTIVE' }, { state: 'REQUESTED', chat: { kind: 'DIRECT' } }, { toNumber: message.number }],
+      },
       select: { userId: true },
     });
     this.live.toUsers(
@@ -137,15 +171,19 @@ export class MessagesService implements OnModuleInit {
 
   /** One page, before or after a number. */
   async page(me: Actor, chatId: number, { before, after, size }: { before?: number; after?: number; size: number }) {
-    const mine = await this.database.member.findUnique({ where: { chatId_userId: { chatId, userId: me.id } } });
-    if (!mine) throw notFound();
+    const mine = await this.database.member.findUnique({
+      where: { chatId_userId: { chatId, userId: me.id } },
+      include: { chat: { select: { kind: true } } },
+    });
+    if (!mine || (mine.chat.kind === 'GROUP' && mine.state === 'REQUESTED')) throw notFound();
     const range = window(mine);
     const rows = await this.database.message.findMany({
       where: {
         chatId,
         number: { ...range, gt: Math.max(range.gt, after ?? 0), ...(before ? { lt: before } : {}) },
-        OR: [{ disappearsAt: null }, { disappearsAt: { gt: new Date() } }],
+        ...isThere(),
       },
+      include: withExtras,
       orderBy: { number: after === undefined ? 'desc' : 'asc' },
       take: size,
     });
@@ -153,13 +191,15 @@ export class MessagesService implements OnModuleInit {
   }
 
   /** A message I may see, or nothing. */
-  async mustSee(tx: Tx, { mine }: Place, number: number): Promise<Message> {
-    const range = window(mine);
-    const message = await tx.message.findUnique({ where: { chatId_number: { chatId: mine.chatId, number } } });
-    if (!message || message.deletedAt || number <= range.gt || (range.lte !== undefined && number > range.lte)) {
-      throw notFound();
-    }
+  async mustSee(tx: Tx, place: Place, number: number): Promise<Message> {
+    const message = await tx.message.findUnique({ where: { chatId_number: { chatId: place.chat.id, number } } });
+    if (!message || !sees(place, message)) throw notFound();
     return message;
+  }
+
+  /** Locked for members or devices that have changed since: the device looks again and locks it anew. */
+  mustKnowRound({ chat: { keyRound } }: Place, known: number): void {
+    if (known !== keyRound) throw new Problem('keys_changed', 409, undefined, { keyRound });
   }
 
   async mayWrite(tx: Tx, { chat, mine }: Place, myId: number): Promise<void> {

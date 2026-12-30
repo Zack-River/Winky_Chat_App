@@ -209,15 +209,17 @@ export class ChatsService implements OnModuleInit {
 
   show(chat: FullChat, myId: number) {
     const mine = chat.members.find(({ userId }) => userId === myId)!;
-    const isIn = mine.toNumber === null;
+    const isGroup = chat.kind === 'GROUP';
+    // Who only asked to join sees the group's name, and nothing else.
+    const isOutside = isGroup && mine.state === 'REQUESTED';
     const mayRead = mine.user.readReceipts;
     return {
       id: chat.id,
       kind: chat.kind,
       title: chat.title,
       about: chat.about,
-      hasPhoto: chat.photoPath !== null,
-      lastNumber: mine.toNumber ?? chat.lastNumber,
+      photo: chat.photoPath && chat.photoPath.slice(-12),
+      lastNumber: isOutside ? mine.fromNumber : (mine.toNumber ?? chat.lastNumber),
       lastChange: chat.lastChange,
       lastMessageAt: chat.lastMessageAt,
       keyRound: chat.keyRound,
@@ -237,9 +239,10 @@ export class ChatsService implements OnModuleInit {
         archivedAt: mine.archivedAt,
       },
       members: chat.members
-        .filter((one) => isIn || one.state === 'ACTIVE' || one.userId === myId || chat.kind !== 'GROUP')
+        // Who left sees the people of their time, not those who came later.
+        .filter((one) => one === mine || !isGroup || (!isOutside && one.fromNumber <= (mine.toNumber ?? Infinity)))
         // Who asks to join is the admins' business, and who has not accepted a chat yet is only "waiting".
-        .filter((one) => chat.kind !== 'GROUP' || one.state !== 'REQUESTED' || mine.role !== 'MEMBER' || one === mine)
+        .filter((one) => !isGroup || one.state !== 'REQUESTED' || mine.role !== 'MEMBER' || one === mine)
         .map(({ user: { readReceipts, ...person }, ...one }) => ({
           person: showCard(person),
           role: one.role,

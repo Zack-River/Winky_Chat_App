@@ -3,6 +3,7 @@ export interface Person {
   username: string;
   displayName: string;
   about: string | null;
+  photo: string | null;
   isDeleted: boolean;
 }
 
@@ -50,7 +51,7 @@ export interface Chat {
   kind: 'DIRECT' | 'GROUP' | 'SELF';
   title: string | null;
   about: string | null;
-  hasPhoto: boolean;
+  photo: string | null;
   lastNumber: number;
   lastChange: number;
   lastMessageAt: string | null;
@@ -89,6 +90,10 @@ export interface Envelope {
   editedAt: string | null;
   isDeleted: boolean;
   disappearsAt: string | null;
+  /** `text` is the emoji once it is unlocked here. */
+  reactions: { userId: number; emoji: Locked; text?: string }[];
+  votes: { userId: number; choice: number }[];
+  isPinned: boolean;
 }
 
 export interface Locked {
@@ -102,6 +107,45 @@ export interface Locked {
 /** What a message says. Only devices of the chat's members ever see this. */
 export interface Content {
   text?: string;
+  files?: FileRef[];
+  poll?: { question: string; choices: string[]; isMany: boolean };
+  /** People named with @. */
+  mentions?: number[];
+  isForwarded?: boolean;
+}
+
+interface FileFacts {
+  kind: 'image' | 'video' | 'voice' | 'file';
+  name: string;
+  type: string;
+  width?: number;
+  height?: number;
+  seconds?: number;
+  /** The shape of a voice note, from 0 to 31. */
+  peaks?: number[];
+  /** A few pixels, shown while the picture loads. */
+  preview?: string;
+}
+
+/** A file on the server, and the key that opens it. */
+export interface FileRef extends FileFacts {
+  id: string;
+  size: number;
+  key: string;
+}
+
+/** A file on this device that still has to be sent. */
+export interface Attached extends FileFacts {
+  blob: Blob;
+  sent?: FileRef;
+}
+
+export interface Settings {
+  title?: string;
+  about?: string | null;
+  onlyAdminsWrite?: boolean;
+  approveJoining?: boolean;
+  disappearDays?: number | null;
 }
 
 /** open: read. waiting: its key has not come yet. broken: it is not what its sender wrote. */
@@ -112,6 +156,8 @@ export interface Message extends Envelope {
   reading: Reading;
   /** False when the key came from the locked copy, which cannot prove who made it. */
   isSure: boolean;
+  /** 1 while something in it has no key yet. */
+  waits: 0 | 1;
   /** For search on the device. */
   words: string[];
 }
@@ -120,9 +166,10 @@ export interface Outgoing {
   id?: number;
   chatId: number;
   clientId: string;
-  kind: 'MESSAGE' | 'WINK';
+  kind: 'MESSAGE' | 'WINK' | 'POLL';
   content: Content | null;
   replyTo: number | null;
+  files?: Attached[];
   createdAt: string;
   /** Why the server will not take it. Empty while it is on its way. */
   refused?: string;

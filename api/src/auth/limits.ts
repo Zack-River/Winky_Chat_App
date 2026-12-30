@@ -20,6 +20,7 @@ export const limits = {
   message: [240, minute],
   claim: [300, minute],
   mail: [600, minute],
+  file: [120, 10 * minute],
 } satisfies Record<string, [number, number]>;
 
 @Injectable()
