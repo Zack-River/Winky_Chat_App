@@ -18,6 +18,8 @@ export const limits = {
   report: [10, 60 * minute],
   newChat: [30, 60 * minute],
   message: [240, minute],
+  claim: [300, minute],
+  mail: [600, minute],
 } satisfies Record<string, [number, number]>;
 
 @Injectable()

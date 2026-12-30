@@ -1,0 +1,22 @@
+# The built server with a database of its own, for the tests that run a whole device or the screens.
+services:
+  api-test:
+    extends: { file: compose.yaml, service: api }
+    command: >-
+      sh -c "npx prisma migrate deploy && npx tsc -p tsconfig.build.json --incremental false --outDir dist-test && node dist-test/main"
+    environment:
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky_devices
+      REDIS_URL: redis://redis:6379/0
+      PUBLIC_URL: http://web-test:5273
+    ports: !reset []
+    healthcheck: { interval: 1s, start_period: 60s }
+
+  web:
+    image: node:24-slim
+    user: node
+    working_dir: /app
+    environment:
+      API_URL: http://api-test:4000
+      PUBLIC_URL: http://web-test:5273
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky_devices
+    volumes: [./web:/app]

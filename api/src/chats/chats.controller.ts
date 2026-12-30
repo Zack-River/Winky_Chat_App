@@ -6,6 +6,7 @@ import { Filters, Id, id, Input, queryId } from '../common/input.js';
 import { ChatsService } from './chats.service.js';
 import { Locked } from './locked.js';
 import { MessagesService } from './messages.service.js';
+import { SyncService } from './sync.service.js';
 
 const Direct = z.object({ userId: id });
 const Arrange = z
@@ -31,6 +32,23 @@ const Page = z.object({
   after: z.coerce.number().int().min(0).optional(),
   size: z.coerce.number().int().min(1).max(200).default(50),
 });
+
+const Have = z.object({
+  have: z.record(z.string().regex(/^\d{1,9}$/), z.tuple([z.number().int().min(0), z.number().int().min(0)])),
+});
+
+@Section('Chats')
+@Controller('sync')
+export class SyncController {
+  constructor(private readonly sync: SyncService) {}
+
+  @Member('Everything this device missed')
+  @Post()
+  @HttpCode(200)
+  since(@Input(Have) { have }: z.infer<typeof Have>, @Me() me: Actor) {
+    return this.sync.since(me, have);
+  }
+}
 
 @Section('Chats')
 @Controller('chats')

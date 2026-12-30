@@ -7,3 +7,4 @@ coverage/
 api/src/generated/
 web/results.json
 web/shots/
+api/dist-test/

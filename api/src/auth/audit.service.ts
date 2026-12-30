@@ -11,6 +11,7 @@ export type AuditAction =
   | 'passkey_added'
   | 'passkey_removed'
   | 'device_signed_out'
+  | 'identity_replaced'
   | 'account_deleted';
 
 /** Remembers changes to an account's safety, and what admins did. */

@@ -1,0 +1,7 @@
+import { Module } from '@nestjs/common';
+import { BackupService } from './backup.service.js';
+import { KeysController } from './keys.controller.js';
+import { KeysService } from './keys.service.js';
+
+@Module({ controllers: [KeysController], providers: [KeysService, BackupService], exports: [KeysService] })
+export class KeysModule {}
