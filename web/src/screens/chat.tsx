@@ -10,6 +10,7 @@ import { Composer } from './composer.tsx';
 import { Offline } from './home.tsx';
 import { LaterLine } from './later.tsx';
 import { Bubble, OutgoingBubble } from './message.tsx';
+import { Promises } from './promises.tsx';
 
 const page = 50;
 
@@ -26,6 +27,7 @@ export function ChatScreen({ chatId }: { chatId: number }) {
       <Head chat={chat} />
       <Offline />
       <Pinned chat={chat} />
+      <Promises chat={chat} />
       <Messages
         chat={chat}
         onReply={(message) => (setEdited(undefined), setAnswer(message))}
@@ -212,10 +214,18 @@ function Messages({ chat, ...acts }: { chat: Chat } & Acts) {
     },
     [engine, chat, read],
   );
+  // The address may name a message: when I come in, and when I press another result while the chat is open.
+  const latest = useRef(show);
+  latest.current = show;
   useEffect(() => {
-    const number = Number(location.search.slice(1));
-    if (number) void show(number);
-  }, []);
+    const look = () => {
+      const number = Number(location.search.slice(1));
+      if (number && location.pathname === `/chat/${chat.id}`) void latest.current(number);
+    };
+    look();
+    window.addEventListener('route', look);
+    return () => window.removeEventListener('route', look);
+  }, [chat.id]);
 
   return (
     <div

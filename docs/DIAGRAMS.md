@@ -16,8 +16,9 @@
 12. [Someone leaves a group](#someone-leaves-a-group)
 13. [A call, from start to end](#a-call-from-start-to-end)
 14. [A message sent later](#a-message-sent-later)
-15. [A notification](#a-notification)
-16. [How it is checked](#how-it-is-checked)
+15. [A promise](#a-promise)
+16. [A notification](#a-notification)
+17. [How it is checked](#how-it-is-checked)
 
 ## Who and what is around it
 
@@ -85,7 +86,7 @@ flowchart TB
 | `account` | My name, privacy, password, email, devices, deleting the account |
 | `keys` | Public keys, letters between devices, the locked copy of chat keys |
 | `people` | Finding someone, contacts, blocks, links, reports |
-| `chats` | Chats, groups, messages and their changes, catching up, messages sent later |
+| `chats` | Chats, groups, messages and their changes, catching up, messages sent later, promises |
 | `files` | Locked files, photos, and the cleaning round each minute |
 | `live` | The live connection, and who is online |
 | `calls` | Ringing, passes, the call's key, and how it ended |
@@ -315,11 +316,26 @@ stateDiagram-v2
   Sent --> [*]
 ```
 
+## A promise
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open: someone promises to do what a message says, by a time
+  Open --> Open: another time
+  Open --> Done: whoever promised says so
+  Open --> TakenBack: whoever promised takes it back
+  Done --> Open: a wrong press
+  TakenBack --> Open: anyone in the chat promises it
+  Open --> [*]: the message is deleted or disappears
+```
+
+At its time the server reminds whoever promised, once. A promise that is late stays open, and says that it is late.
+
 ## A notification
 
 ```mermaid
 flowchart TB
-  N[A new message or call] --> W{Muted, or written by me?}
+  N[A new message, a call, or the time of my promise] --> W{Muted, or written by me?}
   W -->|yes| X[Nothing]
   W -->|no| R{Read within a moment on another device?}
   R -->|yes| X

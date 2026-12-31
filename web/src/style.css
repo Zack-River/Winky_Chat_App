@@ -1308,6 +1308,43 @@ summary {
 .poll .button[aria-pressed='true'] {
   border: 3px solid var(--coral);
 }
+.promise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid currentColor;
+  font-size: 14px;
+  line-height: 20px;
+}
+.promise .with-icon {
+  flex: 1 1 180px;
+}
+.promise .button {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+}
+.promises {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
 
 /* ---- Writing */
 .composer,

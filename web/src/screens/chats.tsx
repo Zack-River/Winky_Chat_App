@@ -8,6 +8,7 @@ import type { Chat, Message } from '../engine/types.ts';
 import { wordsOf } from '../engine/words.ts';
 import { isMuted, Offline } from './home.tsx';
 import { lengthOf } from './message.tsx';
+import { Promises } from './promises.tsx';
 
 const newest = (one: Chat, two: Chat) =>
   Number(!!two.mine.pinnedAt) - Number(!!one.mine.pinnedAt) ||
@@ -53,6 +54,7 @@ export function ChatList({ openId }: { openId: number }) {
         ) : (
           <>
             {!isArchive && <KeyNag />}
+            {!isArchive && <Promises />}
             {shown.map((chat) => (
               <Row key={chat.id} chat={chat} isOpen={chat.id === openId} />
             ))}

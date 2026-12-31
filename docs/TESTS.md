@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-223 tests, 0 failed. Checked up to step 9.
+245 tests, 0 failed. Checked up to step 9.
 
 ## Step 1
 
@@ -15,7 +15,7 @@ Written by `scripts/step.mjs`. Do not edit.
 | P1-05 | Answers are never kept on the way, and pages cannot be framed | 1 | Passed |
 | P1-06 | The typed model matches the real tables | 1 | Passed |
 | P1-07 | The database itself refuses what must never happen | 16 | Passed |
-| P1-08 | Frequent queries use an index | 7 | Passed |
+| P1-08 | Frequent queries use an index | 9 | Passed |
 
 ## Step 2
 
@@ -220,3 +220,13 @@ Written by `scripts/step.mjs`. Do not edit.
 | P9-16 | Notifications are turned on and off for this device, and signing out ends them | 1 | Passed |
 | P9-17 | A notification shows who wrote, opens the chat, and goes once it is read | 1 | Passed |
 | P9-18 | The new screens fit and can be read | 6 | Passed |
+| P9-19 | A promise on a message is seen by everyone in the chat until it is done | 3 | Passed |
+| P9-20 | Only whoever promised moves, ends or takes it back, and a message has one promise at a time | 2 | Passed |
+| P9-21 | A promise in the past, beyond a year, on a poll, or on a message that disappears first is refused | 1 | Passed |
+| P9-22 | The list holds what is open in my chats, the next first, and nothing I may not see | 1 | Passed |
+| P9-23 | Whoever promised is reminded once at the time, in a muted chat too, and nobody else is | 1 | Passed |
+| P9-24 | A device that was away, or never held the message, knows what is promised | 2 | Passed |
+| P9-25 | What a message said leaves the list of promises with the message | 1 | Passed |
+| P9-26 | A promise is made, moved, kept and taken back, and both sides see it, on a computer and a phone | 2 | Passed |
+| P9-27 | The chat list counts every promise, says which is late, and leads to its message | 1 | Passed |
+| P9-28 | The screens of promises fit and can be read | 6 | Passed |

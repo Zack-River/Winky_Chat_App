@@ -9,6 +9,8 @@ import { Locked } from './locked.js';
 const Edit = z.object({ keyRound: id, body: Locked });
 const Reaction = z.object({ keyRound: id, emoji: Locked.nullable() });
 const Votes = z.object({ choices: z.array(z.number().int().min(1).max(12)).max(12) });
+const NewPromise = z.object({ dueAt: z.coerce.date() });
+const Settled = z.object({ state: z.enum(['OPEN', 'DONE', 'DROPPED']) });
 const Num = () => Param('number', ParseIntPipe);
 
 @Section('Messages')
@@ -55,6 +57,23 @@ export class ChangesController {
   @Delete('pin')
   unpin(@Id() chatId: number, @Num() number: number, @Me() me: Actor) {
     return this.changes.pin(me, chatId, number, false);
+  }
+
+  @Member('Promises to do what a message says by a time, or moves my promise to another time')
+  @Put('promise')
+  promise(
+    @Id() chatId: number,
+    @Num() number: number,
+    @Input(NewPromise) input: z.infer<typeof NewPromise>,
+    @Me() me: Actor,
+  ) {
+    return this.changes.promise(me, chatId, number, input.dueAt);
+  }
+
+  @Member('Says that my promise is done, taken back, or open again')
+  @Patch('promise')
+  settle(@Id() chatId: number, @Num() number: number, @Input(Settled) input: z.infer<typeof Settled>, @Me() me: Actor) {
+    return this.changes.settle(me, chatId, number, input.state);
   }
 
   @Member('Stars a message, for me only')

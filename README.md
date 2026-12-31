@@ -16,7 +16,8 @@ This is a personal project. The people in the pictures are invented, and there i
 - **Groups up to 256 people**, with admins, invite links, approval for new people, and polls.
 - **Calls:** voice, video and a shared screen, for two people or a group of up to 16. The sound and pictures are encrypted on the devices. A missed call stays in the chat, and one press calls back.
 - **Messages sent later.** Pick a day and a time, and the message leaves then, even if your devices are off. Until it leaves you can change it, send it now or delete it.
-- **Notifications** for messages and calls while Winky is closed. They say who wrote, never what.
+- **Promises.** Mark a message "I will do it by Thursday". Everyone in the chat sees it until it is done, all of them are in one list, and Winky reminds you at that time.
+- **Notifications** for messages, calls and your promises while Winky is closed. They say who wrote, never what.
 - **The rest of a chat:** answers, edits, reactions, forwarding, pins, stars, disappearing messages, sent, delivered and read marks, and the wink.
 
 ## The hard parts
@@ -32,7 +33,7 @@ This is a personal project. The people in the pictures are invented, and there i
 
 ## Tests
 
-223 automated tests cover 172 planned cases, and all pass. GitHub runs the same check on every push.
+245 automated tests cover 182 planned cases, and all pass. GitHub runs the same check on every push.
 
 [docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
 

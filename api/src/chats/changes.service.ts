@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Actor } from '../auth/actor.js';
 import { Limits } from '../auth/limits.js';
-import { Problem } from '../common/problem.js';
+import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService, type Tx } from '../database/database.service.js';
 import { FileStore } from '../files/file.store.js';
 import type { Message } from '../generated/prisma/client.js';
@@ -11,7 +11,9 @@ import type { Locked } from './locked.js';
 import { MessagesService, showMessage, withExtras } from './messages.service.js';
 
 const editable = 60 * 60_000;
-type Kind = 'EDITED' | 'DELETED' | 'REACTION' | 'PINNED' | 'VOTE';
+const furthest = 366 * 86_400_000;
+type Kind = 'EDITED' | 'DELETED' | 'REACTION' | 'PINNED' | 'VOTE' | 'PROMISE';
+export type PromiseState = 'OPEN' | 'DONE' | 'DROPPED';
 
 /**
  * What happens to a message after it was sent. Each change gets the next change number of its chat, so a device
@@ -53,6 +55,7 @@ export class ChangesService {
       await tx.pin.deleteMany({ where: place });
       await tx.star.deleteMany({ where: place });
       await tx.pollVote.deleteMany({ where: place });
+      await tx.pledge.deleteMany({ where: place });
       const data = { bodyLocked: null, deletedAt: new Date() };
       await tx.message.update({ where: { chatId_number: { chatId, number } }, data });
     });
@@ -96,6 +99,42 @@ export class ChangesService {
       const key = { chatId, messageNumber: number, userId: me.id };
       await tx.pollVote.deleteMany({ where: key });
       await tx.pollVote.createMany({ data: [...new Set(choices)].map((choice) => ({ ...key, choice })) });
+    });
+  }
+
+  /**
+   * I will do what this message says, by this time. Asked again, it moves my own promise to another time.
+   * Nobody promises for somebody else, and a message has one promise at a time.
+   */
+  promise(me: Actor, chatId: number, number: number, dueAt: Date) {
+    return this.change(me, chatId, number, 'PROMISE', async (tx, place, message) => {
+      if (message.kind !== 'MESSAGE') throw new Problem('not_yours', 403);
+      await this.messages.mayWrite(tx, place, me.id);
+      if (dueAt.getTime() <= Date.now()) throw new Problem('check_fields', 422, { dueAt: 'too_small' });
+      if (dueAt.getTime() > Date.now() + furthest) throw new Problem('check_fields', 422, { dueAt: 'too_big' });
+      if (message.disappearsAt && message.disappearsAt < dueAt) throw new Problem('disappears_first', 409);
+      const key = { chatId, messageNumber: number };
+      const known = await tx.pledge.findUnique({ where: { chatId_messageNumber: key } });
+      if (known && known.ownerId !== me.id && !known.droppedAt) {
+        // Whoever left will not do it any more.
+        const owner = await tx.member.findUnique({ where: { chatId_userId: { chatId, userId: known.ownerId } } });
+        if (known.doneAt || owner?.state === 'ACTIVE') throw new Problem('already_promised', 409);
+      }
+      const data = { ownerId: me.id, dueAt, doneAt: null, droppedAt: null, remindedAt: null };
+      await tx.pledge.upsert({ where: { chatId_messageNumber: key }, create: { ...key, ...data }, update: data });
+    });
+  }
+
+  /** Done, taken back, or open again after a wrong press. Only by whoever promised. */
+  settle(me: Actor, chatId: number, number: number, state: PromiseState) {
+    return this.change(me, chatId, number, 'PROMISE', async (tx) => {
+      const key = { chatId_messageNumber: { chatId, messageNumber: number } };
+      const known = await tx.pledge.findUnique({ where: key });
+      if (!known) throw notFound();
+      if (known.ownerId !== me.id) throw new Problem('not_yours', 403);
+      const now = new Date();
+      const data = { doneAt: state === 'DONE' ? now : null, droppedAt: state === 'DROPPED' ? now : null };
+      await tx.pledge.update({ where: key, data });
     });
   }
 

@@ -381,6 +381,7 @@ erDiagram
     timestamptz_6 due_at
     timestamptz_6 done_at "may be empty"
     timestamptz_6 dropped_at "may be empty"
+    timestamptz_6 reminded_at "may be empty"
   }
   scheduled_messages {
     int id PK
@@ -463,4 +464,4 @@ These hold even if the code is wrong. All of them, with the partial indexes, are
 
 ## What is not used yet
 
-`promises` is ready for a later step of the plan. No screen writes to it today. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.
+The kind `PROMISE` of a message has no use: a promise belongs to an ordinary message. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.

@@ -95,6 +95,14 @@ sequenceDiagram
 
 The server looks for due messages every three seconds. Each is claimed and sent in one database step, so two servers at once never send it twice, and it is either taken back or sent, never both.
 
+## A promise
+
+Anyone who may write in a chat can promise to do what a message says, by a time. Everyone there sees it under the message and in a list, until it is done or taken back. Only whoever promised can change it, and a message has one promise at a time.
+
+It is a change to the message, so a device that was away receives it like an edit. The list comes from the server as whole locked messages, because a device may not hold one from long ago. When a message is deleted or disappears, its promise goes too, from the list on each device as well. A promise cannot be later than the moment its message disappears.
+
+At the promised time the server reminds whoever promised, once, even in a muted chat. Marking the promise as reminded is one database step, so two servers at once send one reminder. If the server stops in that very moment, the reminder can be lost. The promise stays in the list, and says that it is late.
+
 ## A notification
 
 The server sends it to every device where the person turned notifications on, and the device shows nothing while they have Winky in front of them. The server waits a moment first: whoever reads the message at once is not disturbed. The notice holds who wrote, in which chat, and how many messages wait. It cannot hold what was written, because the server does not know it.
@@ -103,7 +111,7 @@ The browser's maker carries it. It is locked for that one browser, so the maker 
 
 ## Catching up
 
-Every chat has two counters. `lastNumber` grows with each message, and `lastChange` with each edit, reaction, vote, pin or deletion. A device sends the two numbers it reached for each chat, and receives only what came after them. The live connection is a shortcut: if a number is missing in between, the device asks for the rest.
+Every chat has two counters. `lastNumber` grows with each message, and `lastChange` with each edit, reaction, vote, pin, promise or deletion. A device sends the two numbers it reached for each chat, and receives only what came after them. The live connection is a shortcut: if a number is missing in between, the device asks for the rest.
 
 ## Letting a new device in
 
@@ -127,7 +135,7 @@ It cannot read: message text, pictures, files, voice notes, poll questions and c
 
 It can see: usernames, names, profile photos and contacts, who is in which chat, group names, photos and descriptions, when messages are sent and how large they are, that someone reacted, and which number in a poll someone chose.
 
-It also sees when a message that waits should leave, and for notifications an address at the browser's maker.
+It also sees when a message that waits should leave, that someone promised something about a message, by when and whether it is done, and for notifications an address at the browser's maker.
 
 Of a call, it can see who is in it, from which device, when and for how long, and whether it is voice, video or a shared screen. The call server also sees internet addresses and how loud someone is, which it uses to show who speaks. Neither can hear the sound or see the pictures.
 

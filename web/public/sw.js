@@ -60,6 +60,7 @@ const words = {
     call: 'Is calling you',
     missed: 'Missed call',
     not_sent: 'A message you wrote for later was not sent',
+    promise: 'The time of your promise has come',
   },
   ar: {
     MESSAGE: 'رسالة جديدة',
@@ -70,6 +71,7 @@ const words = {
     call: 'بيتصل بيك',
     missed: 'مكالمة فايتة',
     not_sent: 'رسالة كنت كاتبها لبعدين ما اتبعتتش',
+    promise: 'معاد وعدك جه',
   },
 };
 
@@ -80,6 +82,8 @@ async function notify({ type, kind, chatId, callId, group, from, count, language
   // Whoever looks at Winky right now sees it there.
   if (open.some(({ focused, visibilityState }) => focused && visibilityState === 'visible')) return;
   const isCall = type === 'call';
+  // About something I did myself, so it names nobody else in the group.
+  const isOwn = type === 'not_sent' || type === 'promise';
   const say = words[language] ?? words.en;
   let body = type === 'message' ? (say[kind] ?? say.MESSAGE) : say[type];
   if (type === 'message' && kind === 'MESSAGE' && count > 1) body = say.many.replace('{n}', count);
@@ -88,9 +92,9 @@ async function notify({ type, kind, chatId, callId, group, from, count, language
     if (old.data?.callId && old.data.chatId === chatId) old.close();
   }
   await self.registration.showNotification(group ?? from, {
-    body: group && type !== 'not_sent' ? `${from}: ${body}` : body,
+    body: group && !isOwn ? `${from}: ${body}` : body,
     // A newer one takes the place of the older one of the same chat.
-    tag: isCall ? `call-${callId}` : type === 'not_sent' ? `later-${chatId}` : `chat-${chatId}`,
+    tag: isCall ? `call-${callId}` : isOwn ? `${type === 'promise' ? 'promise' : 'later'}-${chatId}` : `chat-${chatId}`,
     renotify: true,
     requireInteraction: isCall,
     icon: '/icon-192.png',

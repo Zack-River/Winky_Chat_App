@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSay, refusal, useTimes } from '../app/language.ts';
+import { type Say, useSay, refusal, useTimes } from '../app/language.ts';
 import { useNews } from '../app/state.ts';
 import { Button, Dialog, Field, Icon, useToast } from '../app/ui.tsx';
 import type { Chat, Later } from '../engine/types.ts';
@@ -10,12 +10,50 @@ function local(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`;
 }
-function on(days: number, hour: number): Date {
+/** An hour of today, or of a day to come. */
+export function on(days: number, hour: number): Date {
   const at = new Date();
   at.setDate(at.getDate() + days);
   at.setHours(hour, 0, 0, 0);
   return at;
 }
+
+/** A time to come: one of the ready ones, or any other. */
+export function TimePick({
+  choices,
+  value,
+  onChange,
+}: {
+  choices: [string, Date][];
+  value: Date | undefined;
+  onChange: (at: Date | undefined) => void;
+}) {
+  const say = useSay();
+  return (
+    <>
+      <div className="buttons">
+        {choices.map(([label, time]) => (
+          <Button key={label} isSmall onClick={() => onChange(new Date(local(time)))}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      <Field
+        label={say('dayAndTime')}
+        type="datetime-local"
+        value={value ? local(value) : ''}
+        min={local(new Date())}
+        max={local(on(365, 23))}
+        error={value && isOver(value) ? say('timeIsOver') : undefined}
+        onChange={(event) => onChange(event.target.value ? new Date(event.target.value) : undefined)}
+      />
+    </>
+  );
+}
+export const isOver = (at: Date) => at.getTime() <= Date.now();
+/** Only while it is still to come. */
+export const tonight = (say: Say): [string, Date][] =>
+  new Date().getHours() < 19 ? [[say('tonight'), on(0, 20)]] : [];
 
 /** When a message should leave. With a waiting one it changes that one, its words too. */
 export function When({
@@ -36,18 +74,18 @@ export function When({
   const toast = useToast();
   const { moment } = useTimes();
   const [words, setWords] = useState(text);
-  const [value, setValue] = useState(() => (row && !row.failedReason ? local(new Date(row.sendAt)) : ''));
+  const [at, setAt] = useState(() => (row && !row.failedReason ? new Date(row.sendAt) : undefined));
   // Kept while this window is open: pressed again after a lost answer, it is still one message.
   const [clientId] = useState(() => crypto.randomUUID());
   const [isBusy, setBusy] = useState(false);
-  const at = new Date(value);
-  const isPast = !!value && at.getTime() <= Date.now();
+  const isReady = at && !isOver(at);
   const choices: [string, Date][] = [
     [say('inAnHour'), new Date(Date.now() + 3_600_000)],
-    ...(new Date().getHours() < 19 ? [[say('tonight'), on(0, 20)] as [string, Date]] : []),
+    ...tonight(say),
     [say('tomorrowMorning'), on(1, 9)],
   ];
   const keep = async () => {
+    if (!at) return;
     setBusy(true);
     try {
       const content = contentOf(engine, chat, words);
@@ -77,25 +115,10 @@ export function When({
           {words}
         </p>
       )}
-      <div className="buttons">
-        {choices.map(([label, time]) => (
-          <Button key={label} isSmall onClick={() => setValue(local(time))}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      <Field
-        label={say('dayAndTime')}
-        type="datetime-local"
-        value={value}
-        min={local(new Date())}
-        max={local(on(365, 23))}
-        error={isPast ? say('timeIsOver') : undefined}
-        onChange={(event) => setValue(event.target.value)}
-      />
+      <TimePick choices={choices} value={at} onChange={setAt} />
       <p className="hint">{say('laterText')}</p>
-      <Button kind="main" disabled={!value || isPast || !words.trim() || isBusy} onClick={keep}>
-        {value && !isPast ? say('sendAt', { when: moment(at.toISOString()) }) : say('sendLater')}
+      <Button kind="main" disabled={!isReady || !words.trim() || isBusy} onClick={keep}>
+        {isReady ? say('sendAt', { when: moment(at.toISOString()) }) : say('sendLater')}
       </Button>
     </Dialog>
   );

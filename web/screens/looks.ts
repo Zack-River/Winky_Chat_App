@@ -13,6 +13,9 @@ export async function fits(page: Page, where: string) {
       const box = one.getBoundingClientRect();
       if (!isShown(one) || !box.width || one.closest('.text') || one.matches('.skip')) continue;
       const name = `${one.className || one.tagName} "${(one.getAttribute('aria-label') ?? one.textContent ?? '').slice(0, 30)}"`;
+      // The accessibility check passes over words in the very colour of what is behind them.
+      const { color, backgroundColor } = getComputedStyle(one);
+      if (one.textContent?.trim() && color === backgroundColor) wrong.push(`${name} cannot be seen`);
       const isScrolled = one.closest('.attached, .quick');
       if (!isScrolled && (box.left < -1 || box.right > innerWidth + 1)) wrong.push(`${name} is outside`);
       if (one.matches('[type=checkbox], .quote, .attached *, .act')) continue;

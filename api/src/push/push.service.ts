@@ -6,10 +6,11 @@ import type { Actor } from '../auth/actor.js';
 import { CallsService } from '../calls/calls.service.js';
 import { LaterService } from '../chats/later.service.js';
 import { MessagesService } from '../chats/messages.service.js';
+import { PromisesService } from '../chats/promises.service.js';
 import { Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
-import type { Message, ScheduledMessage } from '../generated/prisma/client.js';
+import type { Message, Pledge, ScheduledMessage } from '../generated/prisma/client.js';
 
 /** The push services of the browsers. The server must never be talked into calling any other address. */
 const services =
@@ -17,7 +18,7 @@ const services =
 
 /** What a notification needs. It never holds words from a message: the server does not know them. */
 export interface Note {
-  type: 'message' | 'request' | 'call' | 'missed' | 'not_sent';
+  type: 'message' | 'request' | 'call' | 'missed' | 'not_sent' | 'promise';
   chatId: number;
   callId?: string;
   kind?: Message['kind'];
@@ -55,6 +56,7 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
     private readonly messages: MessagesService,
     private readonly calls: CallsService,
     private readonly later: LaterService,
+    private readonly promises: PromisesService,
   ) {
     // Made from the server's one secret, so there is no second one to keep.
     const secret = Buffer.from(hkdfSync('sha256', config.key, '', 'winky web push', 32));
@@ -70,6 +72,7 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
     this.messages.onTold.push((message) => quietly(this.onMessage(message)));
     this.calls.onRinging.push((call) => quietly(this.onRinging(call)));
     this.later.onFailed.push(async (row) => quietly(this.onNotSent(row)));
+    this.promises.onDue.push(async (row) => quietly(this.onDue(row)));
   }
 
   onApplicationShutdown(): void {
@@ -99,7 +102,8 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
   // ---- What is worth a notification
 
   private async onMessage(message: Message): Promise<void> {
-    if (message.kind === 'SYSTEM') return;
+    // An edit, a reaction or a promise is no new message.
+    if (message.kind === 'SYSTEM' || message.version > 1) return;
     await pause(this.patience, undefined, { ref: false });
     if (this.isClosed) return;
     const { chatId, number, kind } = message;
@@ -130,14 +134,21 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
     await this.each(mine, other?.userId ?? senderId, { seconds: 86_400 }, () => ({ type: 'not_sent', count: 1 }));
   }
 
+  /** Told to whoever promised, in a muted chat too: this one is from them, not from the others. */
+  private async onDue({ chatId, ownerId }: Pledge): Promise<void> {
+    const mine = await this.members(chatId, null, { userId: ownerId, state: 'ACTIVE' }, true);
+    const other = await this.database.member.findFirst({ where: { chatId, userId: { not: ownerId } } });
+    await this.each(mine, other?.userId ?? ownerId, { seconds: 86_400 }, () => ({ type: 'promise', count: 1 }));
+  }
+
   /** Those who can be told, with their devices. Muted chats stay silent. */
-  private members(chatId: number, exceptId: number | null, where: object) {
+  private members(chatId: number, exceptId: number | null, where: object, evenMuted = false) {
     return this.database.member.findMany({
       where: {
         AND: [
           { chatId, userId: { not: exceptId ?? 0 }, user: { suspendedAt: null } },
           { OR: [{ state: 'ACTIVE' }, { state: 'REQUESTED', chat: { kind: { not: 'GROUP' } } }] },
-          { OR: [{ mutedUntil: null }, { mutedUntil: { lt: new Date() } }] },
+          evenMuted ? {} : { OR: [{ mutedUntil: null }, { mutedUntil: { lt: new Date() } }] },
           where,
         ],
       },
@@ -199,7 +210,7 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
         TTL: seconds,
         urgency: isUrgent ? 'high' : 'normal',
         // A device that was off gets only the newest one of each chat.
-        topic: `${note.type === 'call' ? 'call' : 'chat'}-${note.chatId}`,
+        topic: `${note.type === 'call' || note.type === 'promise' ? note.type : 'chat'}-${note.chatId}`,
       },
     );
     for (const wait of [...this.pauses, undefined]) {

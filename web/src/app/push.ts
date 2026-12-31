@@ -50,7 +50,11 @@ async function tidy(engine: Engine): Promise<void> {
   for (const one of (await (await worker())?.getNotifications()) ?? []) {
     const { chatId, callId, type } = one.data ?? {};
     const chat = engine.chats.get(chatId);
-    if (callId ? !engine.calls.running.get(callId)?.isRinging : type !== 'not_sent' && chat && !engine.unread(chat)) {
+    if (
+      callId
+        ? !engine.calls.running.get(callId)?.isRinging
+        : !['not_sent', 'promise'].includes(type) && chat && !engine.unread(chat)
+    ) {
       one.close();
     }
   }

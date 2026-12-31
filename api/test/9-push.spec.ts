@@ -1,4 +1,5 @@
 import { LaterService } from '../src/chats/later.service.js';
+import { PromisesService } from '../src/chats/promises.service.js';
 import { PushService } from '../src/push/push.service.js';
 import { FakeCallServer } from './call-server.js';
 import { FakePushService, Receiver, signer } from './push-service.js';
@@ -115,6 +116,12 @@ test('P9-10 nobody is told who reads it at once, wrote it, muted the chat, or le
   await write(a.browser, chatId);
   await arrives(reader);
 
+  // What happens to a message after it was sent is no new message.
+  await b.browser.post(`/chats/${chatId}/marks`, { read: number });
+  await a.browser.put(`/chats/${chatId}/messages/${number + 1}/pin`);
+  await quiet();
+  expect(reader.read()).toHaveLength(1);
+
   const [c, d] = await people('left_a', 'left_b');
   await know(c, d);
   const { id } = (await c.browser.post('/chats/groups', { title: 'Trip', userIds: [d.id] })).body.chat;
@@ -157,6 +164,42 @@ test('P9-05 whoever wrote a message for later is told when it could not leave', 
   await arrives(writer);
   expect(writer.read()[0]).toMatchObject({ type: 'not_sent', chatId, from: 'unsent_b' });
   expect(other.read()).toEqual([]);
+});
+
+test('P9-23 whoever promised is reminded once at the time, in a muted chat too, and nobody else is', async () => {
+  const { a, b, chatId } = await pair('remind');
+  const { number } = await write(a.browser, chatId);
+  const [asked, owner] = [await receiver(a.browser), await receiver(b.browser)];
+  const path = `/chats/${chatId}/messages/${number}/promise`;
+  const dueAt = new Date(Date.now() + 3_600_000).toISOString();
+  const come = () => world.database.$executeRaw`UPDATE promises SET due_at = now() WHERE chat_id = ${chatId}`;
+  const service_ = world.app.get(PromisesService);
+  await b.browser.patch(`/chats/${chatId}/mine`, { mutedUntil: new Date(Date.now() + 60_000).toISOString() });
+  expect((await b.browser.put(path, { dueAt })).status).toBe(200);
+  await service_.round();
+  await quiet();
+  expect(owner.read()).toEqual([]);
+
+  await come();
+  // Three servers at once
+  await Promise.all([service_['remind'](), service_['remind'](), service_['remind']()]);
+  await arrives(owner);
+  await quiet();
+  expect(owner.read()).toEqual([{ type: 'promise', chatId, group: null, from: 'remind_a', count: 1, language: 'en' }]);
+  expect(service.to(owner)[0].headers).toMatchObject({ topic: `promise-${chatId}` });
+  expect(asked.read()).toEqual([]);
+
+  // Another time is another reminder. One that is done needs none.
+  await b.browser.put(path, { dueAt });
+  await come();
+  await service_.round();
+  await arrives(owner, 2);
+  await b.browser.put(path, { dueAt });
+  await b.browser.patch(path, { state: 'DONE' });
+  await come();
+  await service_.round();
+  await quiet();
+  expect(owner.read()).toHaveLength(2);
 });
 
 test('P9-12 a browser that is gone is forgotten, and a passing trouble is tried again', async () => {

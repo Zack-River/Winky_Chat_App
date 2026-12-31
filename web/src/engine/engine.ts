@@ -36,6 +36,7 @@ export interface News {
   messages: { chatId: number };
   outbox: undefined;
   later: undefined;
+  promises: undefined;
   account: undefined;
   contacts: undefined;
   connection: undefined;
@@ -74,6 +75,8 @@ export class Engine {
   outbox: Outgoing[] = [];
   /** Messages that the server sends at their time. */
   later: Later[] = [];
+  /** The messages with an open promise in my chats, also those too old to be on this device. */
+  promises: Message[] = [];
   readonly calls = new Calls(this, () => this.tell('calls'));
   contacts: Contact[] = [];
   standing: Standing = 'ready';
@@ -115,6 +118,7 @@ export class Engine {
     for (const held of await store.allHeld()) engine.held.set(held.chatId, held);
     engine.outbox = await store.outbox();
     engine.later = (await store.note<Later[]>('later')) ?? [];
+    engine.promises = (await store.note<Message[]>('promises')) ?? [];
     engine.contacts = (await store.note<Contact[]>('contacts')) ?? [];
     engine.stars = new Set(await store.note<string[]>('stars'));
     engine.standing = (await store.note<Standing>('standing')) ?? 'needs_approval';
@@ -258,6 +262,7 @@ export class Engine {
     await this.openWaiting([...this.chats.keys()]);
     for (const chat of this.chats.values()) await this.markDelivered(chat.id);
     await this.readLater();
+    await this.readPromises();
   }
 
   private line: Promise<unknown> = Promise.resolve();
@@ -327,9 +332,7 @@ export class Engine {
       const to = this.held.get(chatId)?.to ?? 0;
       const chat = this.chats.get(chatId);
       if (number <= to) {
-        await this.store.putMessages([await this.unlock(envelope)]);
-        this.tell('messages', { chatId });
-        this.tell('chats');
+        await this.keepOne(envelope);
         return true;
       }
       // Something before it is missing, or the chat is new here.
@@ -393,6 +396,7 @@ export class Engine {
         );
         if (!better.length) continue;
         await this.store.putMessages(better);
+        await this.notePromises(better);
         this.tell('messages', { chatId });
         this.tell('chats');
       }
@@ -407,6 +411,8 @@ export class Engine {
 
   private async expire(): Promise<void> {
     for (const chatId of await this.inLine(() => this.store.expire())) this.tell('messages', { chatId });
+    // The time of one may have come, or its message is gone.
+    if (this.promises.length) await this.inLine(() => this.keepPromises());
   }
 
   // ---- Chats
@@ -487,6 +493,7 @@ export class Engine {
     const chat = await this.api.patch<Chat>(`/chats/${chatId}/mine`, change);
     if (change.clear) await this.store.clear(chatId, chat.mine.clearedTo);
     await this.keepChat(chat);
+    if (change.clear) await this.inLine(() => this.keepPromises());
     this.tell('messages', { chatId });
   }
 
@@ -780,10 +787,19 @@ export class Engine {
   // ---- After sending. These need a connection.
 
   private update = async (envelope: Envelope): Promise<void> => {
-    await this.inLine(async () => this.store.putMessages([await this.unlock(envelope)]));
-    this.tell('messages', { chatId: envelope.chatId });
-    this.tell('chats');
+    await this.inLine(() => this.keepOne(envelope));
   };
+
+  /** A message that is here already, as it is now. Runs in line. */
+  private async keepOne(envelope: Envelope): Promise<void> {
+    const { chatId, number } = envelope;
+    const message = await this.unlock(envelope);
+    await this.store.putMessages([message]);
+    // What is stored may be better: open here before, or newer.
+    await this.notePromises([(await this.store.message(chatId, number)) ?? message]);
+    this.tell('messages', { chatId });
+    this.tell('chats');
+  }
 
   private at = ({ chatId, number }: Envelope) => `/chats/${chatId}/messages/${number}`;
 
@@ -813,6 +829,73 @@ export class Engine {
 
   pin = async (message: Message, isOn: boolean) =>
     this.update(await this.api.send<Envelope>(isOn ? 'PUT' : 'DELETE', `${this.at(message)}/pin`));
+
+  /** I will do what this message says, by this time. Asked again, it moves my promise. */
+  promise = async (message: Message, dueAt: string) =>
+    this.update(await this.api.put<Envelope>(`${this.at(message)}/promise`, { dueAt }));
+
+  settle = async (message: Message, state: 'OPEN' | 'DONE' | 'DROPPED') =>
+    this.update(await this.api.patch<Envelope>(`${this.at(message)}/promise`, { state }));
+
+  /** Reads the whole list again. In line, so news that comes meanwhile is added after it. */
+  readPromises = () =>
+    this.inLine(async () => {
+      const envelopes = await this.api.get<Envelope[]>('/me/promises');
+      const known = new Map(this.promises.map((one) => [`${one.chatId}:${one.number}:${one.version}`, one]));
+      this.promises = await Promise.all(
+        envelopes.map(async (envelope) => {
+          const message = await this.unlock(envelope);
+          const before = known.get(`${message.chatId}:${message.number}:${message.version}`);
+          return message.reading !== 'open' && before?.reading === 'open' ? before : message;
+        }),
+      );
+      await this.keepPromises();
+    });
+
+  private async notePromises(messages: Message[]): Promise<void> {
+    let isChanged = false;
+    for (const message of messages) {
+      const at = this.promises.findIndex(
+        ({ chatId, number }) => chatId === message.chatId && number === message.number,
+      );
+      if (this.promises[at]?.version > message.version) continue;
+      const { promise } = message;
+      const isOpen = !!promise && !promise.doneAt && !promise.droppedAt && !message.isDeleted;
+      if (at < 0 && !isOpen) continue;
+      this.promises = this.promises.filter((_, index) => index !== at);
+      if (isOpen) this.promises.push(message);
+      isChanged = true;
+    }
+    if (isChanged) await this.keepPromises();
+  }
+
+  /** What a message said must not stay here after the message itself is gone. */
+  private async keepPromises(): Promise<void> {
+    const now = new Date().toISOString();
+    this.promises = this.promises.filter(
+      ({ chatId, number, disappearsAt }) =>
+        !(disappearsAt && disappearsAt <= now) && number > (this.chats.get(chatId)?.mine.clearedTo ?? 0),
+    );
+    this.promises.sort((one, two) => one.promise!.dueAt.localeCompare(two.promise!.dueAt));
+    await this.store.putNote('promises', this.promises);
+    this.tell('promises');
+  }
+
+  /** Whoever left a chat keeps no promise in it, and neither does a message that is gone. */
+  openPromises(chatId?: number): Message[] {
+    const now = new Date().toISOString();
+    return this.promises.filter((message) => {
+      const chat = this.chats.get(message.chatId);
+      if (!chat || (chatId && chat.id !== chatId) || chat.mine.state !== 'ACTIVE') return false;
+      if (message.disappearsAt && message.disappearsAt <= now) return false;
+      return this.isIn(chat, message.promise!.ownerId);
+    });
+  }
+
+  isIn = (chat: Chat, userId: number) =>
+    userId === this.account.id
+      ? chat.mine.state === 'ACTIVE'
+      : chat.members.some(({ person, state }) => person.id === userId && state === 'ACTIVE' && !person.isDeleted);
 
   async star(message: Message, isOn: boolean): Promise<void> {
     await this.api.send(isOn ? 'PUT' : 'DELETE', `${this.at(message)}/star`);

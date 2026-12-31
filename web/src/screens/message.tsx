@@ -5,6 +5,7 @@ import { Button, type Choice, Dialog, Icon, IconButton, Menu, useAsk, useCopy, u
 import type { Attached, Chat, FileRef, Message, Outgoing } from '../engine/types.ts';
 import { useCalls } from './call.tsx';
 import { callLine, gist, systemLine, winkLine } from './chats.tsx';
+import { PromiseMark, PromiseWhen } from './promises.tsx';
 
 const quick = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
 
@@ -26,6 +27,7 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
   const copy = useCopy();
   const ask = useAsk();
   const [menu, setMenu] = useState<DOMRect>();
+  const [isPromising, setPromising] = useState(false);
   const press = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { number, senderId, content, reading, isDeleted, kind } = message;
   const isMine = senderId === engine.account.id;
@@ -65,6 +67,20 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
         icon: 'pin',
         run: () => engine.pin(message, !message.isPinned),
       });
+  }
+  const { promise } = message;
+  if (isOpen && canChange && kind === 'MESSAGE') {
+    const isPromised = !!promise && !promise.droppedAt && (!!promise.doneAt || engine.isIn(chat, promise.ownerId));
+    const isMyPromise = isPromised && promise.ownerId === engine.account.id;
+    const isSilent = chat.kind === 'GROUP' && chat.onlyAdminsWrite && !isAdmin;
+    const when = () => setPromising(true);
+    if (!isPromised && !isSilent) choices.push({ label: say('makePromise'), icon: 'flag', run: when });
+    if (isMyPromise && promise.doneAt) {
+      choices.push({ label: say('promiseNotDone'), icon: 'flag', run: () => engine.settle(message, 'OPEN') });
+    } else if (isMyPromise) {
+      choices.push({ label: say('promiseMove'), icon: 'clock', run: when });
+      choices.push({ label: say('promiseDrop'), icon: 'close', run: () => engine.settle(message, 'DROPPED') });
+    }
   }
   if (!isDeleted && canChange && (isMine || isAdmin)) {
     const run = async () => (await ask(say('deleteAsk'), say('delete'))) && engine.remove(message);
@@ -129,6 +145,7 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
               <Files files={content?.files ?? []} />
               {content?.poll && <Poll message={message} canVote={canChange} />}
               {content?.text && <Text chat={chat} text={content.text} mentions={content.mentions} />}
+              {promise && <PromiseMark chat={chat} message={message} />}
             </>
           ) : (
             <span className="with-icon">
@@ -161,6 +178,7 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
         )}
       </div>
       <Reactions chat={chat} message={message} />
+      {isPromising && <PromiseWhen message={message} onClose={() => setPromising(false)} />}
       {menu && (
         <Menu label={say('more')} choices={choices} extra={reactRow} at={menu} onClose={() => setMenu(undefined)} />
       )}

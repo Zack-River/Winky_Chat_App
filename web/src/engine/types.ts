@@ -95,6 +95,15 @@ export interface Envelope {
   reactions: { userId: number; emoji: Locked; text?: string }[];
   votes: { userId: number; choice: number }[];
   isPinned: boolean;
+  promise: Pledge | null;
+}
+
+/** Somebody will do what a message says, by a time. Open until it is done or taken back. */
+export interface Pledge {
+  ownerId: number;
+  dueAt: string;
+  doneAt: string | null;
+  droppedAt: string | null;
 }
 
 /** A call that runs now. Its key is locked like a message. */

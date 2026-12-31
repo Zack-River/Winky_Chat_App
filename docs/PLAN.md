@@ -201,3 +201,13 @@ Each step has its cases written first. The next step begins only when every case
 - P9-16 Notifications are turned on and off for this device, and signing out ends them
 - P9-17 A notification shows who wrote, opens the chat, and goes once it is read
 - P9-18 The new screens fit and can be read
+- P9-19 A promise on a message is seen by everyone in the chat until it is done
+- P9-20 Only whoever promised moves, ends or takes it back, and a message has one promise at a time
+- P9-21 A promise in the past, beyond a year, on a poll, or on a message that disappears first is refused
+- P9-22 The list holds what is open in my chats, the next first, and nothing I may not see
+- P9-23 Whoever promised is reminded once at the time, in a muted chat too, and nobody else is
+- P9-24 A device that was away, or never held the message, knows what is promised
+- P9-25 What a message said leaves the list of promises with the message
+- P9-26 A promise is made, moved, kept and taken back, and both sides see it, on a computer and a phone
+- P9-27 The chat list counts every promise, says which is late, and leads to its message
+- P9-28 The screens of promises fit and can be read

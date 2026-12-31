@@ -28,6 +28,9 @@ beforeAll(async () => {
   );
   await run(`INSERT INTO messages (chat_id, number, sender_id, device_id, client_id, key_round, body_locked, disappears_at)
     SELECT 1, n, 1, 1, gen_random_uuid(), 1, 'x', CASE WHEN n % 1000 = 0 THEN now() END FROM generate_series(1, 60000) n`);
+  await run(`INSERT INTO promises (chat_id, message_number, owner_id, due_at, done_at, reminded_at)
+    SELECT 1, n, 1, now() + (n - 100) * interval '1 minute', CASE WHEN n % 50 > 0 THEN now() END, CASE WHEN n < 50 THEN now() END
+    FROM generate_series(1, 20000) n`);
   await run('VACUUM ANALYZE');
 }, 60_000);
 afterAll(() => database.end());
@@ -94,6 +97,16 @@ test.each([
     `SELECT chat_id, number FROM messages WHERE disappears_at < now() LIMIT 500`,
   ],
   ['who has me as a contact', 'contacts_other_side', `SELECT user_id FROM contacts WHERE contact_id = 9`],
+  [
+    'what is promised in my chats',
+    'promises_open',
+    `SELECT * FROM promises WHERE chat_id = 1 AND done_at IS NULL AND dropped_at IS NULL ORDER BY due_at LIMIT 500`,
+  ],
+  [
+    'whom to remind now',
+    'promises_due',
+    `SELECT * FROM promises WHERE due_at <= now() AND reminded_at IS NULL AND done_at IS NULL AND dropped_at IS NULL`,
+  ],
   ['a person by username', 'users_username_key', `SELECT id FROM users WHERE username = 'user_777'`],
   ['whose session this is', 'devices_token_hash_key', `SELECT user_id FROM devices WHERE token_hash = sha256('77')`],
 ])('P1-08 finding %s uses the index %s', async (_name, index, sql) => {

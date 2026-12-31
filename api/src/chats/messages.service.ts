@@ -29,6 +29,7 @@ export const withExtras = {
   reactions: { select: { userId: true, emojiLocked: true }, orderBy: { createdAt: 'asc' } },
   pollVotes: { select: { userId: true, choice: true }, orderBy: [{ choice: 'asc' }, { userId: 'asc' }] },
   pins: { select: { chatId: true } },
+  promises: { select: { ownerId: true, dueAt: true, doneAt: true, droppedAt: true } },
 } satisfies Prisma.MessageInclude;
 type Extras = Partial<Pick<Prisma.MessageGetPayload<{ include: typeof withExtras }>, keyof typeof withExtras>>;
 
@@ -61,6 +62,7 @@ export const showMessage = (row: Message & Extras) => ({
   reactions: (row.reactions ?? []).map((one) => ({ userId: one.userId, emoji: JSON.parse(one.emojiLocked) as Locked })),
   votes: (row.pollVotes ?? []).map(({ userId, choice }) => ({ userId, choice })),
   isPinned: !!row.pins?.length,
+  promise: row.promises?.[0] ?? null,
 });
 
 const Typing = z.object({ chatId: id });
