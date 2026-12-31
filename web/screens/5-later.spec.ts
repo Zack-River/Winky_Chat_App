@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { fits, kinds } from './looks.ts';
-import { bubble, join, pair, type Person, test, write } from './people.ts';
+import { bubble, join, origin, pair, type Person, test, write } from './people.ts';
 
 const clock = (one: Person) => one.page.getByRole('button', { name: 'Send later' });
 /** Plans what is written in the box, with one of the ready times. */
@@ -109,7 +109,7 @@ async function deliver(page: Page, note: object) {
   );
   await cdp.send('ServiceWorker.enable');
   await cdp.send('ServiceWorker.deliverPushMessage', {
-    origin: 'http://localhost:5273',
+    origin,
     registrationId: await id,
     data: JSON.stringify(note),
   });

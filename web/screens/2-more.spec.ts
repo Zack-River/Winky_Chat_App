@@ -1,7 +1,22 @@
 import { createHmac } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { expect } from '@playwright/test';
-import { bubble, choose, device, join, linkOf, meet, pair, secret, signIn, write, yes, test } from './people.ts';
+import {
+  bubble,
+  choose,
+  device,
+  join,
+  linkOf,
+  mailbox,
+  meet,
+  origin,
+  pair,
+  secret,
+  signIn,
+  write,
+  yes,
+  test,
+} from './people.ts';
 
 /** A small picture in one colour, written by hand: size, pixels, end. */
 function png(width: number, height: number) {
@@ -264,10 +279,10 @@ test('P7-36 A forgotten password is changed through a confirmed email', async ({
     await expect
       .poll(
         async () => {
-          const { messages } = await (await request.get(`http://mail:8025/api/v1/search?query=to:${address}`)).json();
+          const { messages } = await (await request.get(`${mailbox}/api/v1/search?query=to:${address}`)).json();
           for (const { ID } of messages) {
-            const { Text } = await (await request.get(`http://mail:8025/api/v1/message/${ID}`)).json();
-            link ||= new RegExp(`http://localhost:5273/${path}#\\S+`).exec(Text)?.[0] ?? '';
+            const { Text } = await (await request.get(`${mailbox}/api/v1/message/${ID}`)).json();
+            link ||= new RegExp(`${origin}/${path}#\\S+`).exec(Text)?.[0] ?? '';
           }
           return link;
         },

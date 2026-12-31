@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page } from '@playwright/test';
 import { fits, kinds } from './looks.ts';
-import { bubble, join, type Kind, meet, pair, type Person, test, write } from './people.ts';
+import { bubble, join, type Kind, meet, origin, pair, type Person, test, write } from './people.ts';
 
 const press = ({ page }: Person, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click();
 const status = ({ page }: Person) => page.locator('.call header [role=status]');
@@ -127,7 +127,7 @@ test('P8-17 Three people in a group call: one joins late from the chat, and one 
   const people = await (await mona.page.request.get(`/api/chats/${chat}`)).json();
   const { person } = people.members.find((one: any) => one.person.displayName === 'Sara Nabil');
   await mona.page.request.delete(`/api/chats/${chat}/members/${person.id}`, {
-    headers: { origin: 'http://localhost:5273' },
+    headers: { origin },
   });
   await expect(sara.page.locator('.call')).toBeHidden();
   for (const one of [mona, omar]) {

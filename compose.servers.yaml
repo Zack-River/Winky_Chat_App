@@ -18,7 +18,7 @@ services:
     environment:
       LIVEKIT_CONFIG: |
         port: 7880
-        rtc: { tcp_port: 7891, udp_port: 7892, node_ip: 127.0.0.1, enable_loopback_candidate: true }
+        rtc: { tcp_port: 7891, udp_port: 7892, node_ip: 127.0.0.1 }
         room: { auto_create: false }
         keys: { winky: ${CALL_SECRET} }
         webhook: { api_key: winky, urls: [http://door/api/calls/news] }
@@ -27,9 +27,7 @@ services:
 
   # Brings the tables up to date once, before any server starts.
   tables:
-    build: { context: ., dockerfile: docker/server.Dockerfile, target: api-build }
-    image: winky-servers-tables
-    command: npx prisma migrate deploy
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: tables }
     environment:
       DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky
     depends_on:
@@ -67,7 +65,7 @@ services:
     mem_limit: 384m
 
   door:
-    build: { context: ., dockerfile: docker/server.Dockerfile, target: door }
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: web }
     restart: unless-stopped
     ports: ["127.0.0.1:${DOOR_PORT:-5280}:80"]
     depends_on:
@@ -79,7 +77,7 @@ services:
 
   # Many invented devices at once: sh scripts/load.sh
   load:
-    image: winky-servers-tables
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: api-build }
     profiles: [load]
     command: node load/load.ts
     environment:

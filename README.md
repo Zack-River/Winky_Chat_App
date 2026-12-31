@@ -40,7 +40,15 @@ This is a personal project. The people in the pictures are invented, and there i
 
 ## Run it
 
-You need Docker.
+You need Docker. The quickest way takes the finished images, with nothing to download first or fill in:
+
+```sh
+docker compose -f oci://docker.io/zackriver/winky up -d --wait -y
+```
+
+Open http://localhost:5290. This starts the database, Redis, the call server, a mailbox (http://localhost:8126), one server and the web page. The first start makes its own secrets and tables. The data is kept in volumes when you stop it with `docker compose -p winky-app down`. [compose.run.yaml](compose.run.yaml) is the file behind it.
+
+To work on the code instead:
 
 ```sh
 cp .env.example .env   # then fill in the three values

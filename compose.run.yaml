@@ -1,0 +1,149 @@
+# All of Winky, ready to run. Nothing to build and nothing to fill in:
+#
+#   docker compose -f compose.run.yaml up -d --wait
+#
+# Then open http://localhost:5290. Emails the app sends arrive at http://localhost:8126.
+# The first start makes its own secrets and tables. Everything it keeps is in four volumes.
+#
+#   docker compose -f compose.run.yaml up -d --scale api=3  more servers, while it runs
+#   docker compose -f compose.run.yaml down                 stops it and keeps the data
+#   docker compose -f compose.run.yaml down --volumes       stops it and deletes the data
+name: winky-app
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  # Runs first and ends: a password for the database, and the keys of the server and of the calls.
+  keys:
+    <<: *common
+    image: zackriver/winky-api:1.0.0
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: api }
+    restart: "no"
+    user: root
+    entrypoint: ["keys.sh"]
+    command: []
+    healthcheck: { disable: true }
+    network_mode: none
+    volumes: [keys:/keys]
+
+  postgres:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: winky
+      POSTGRES_DB: winky
+      POSTGRES_PASSWORD_FILE: /keys/database
+    command: postgres -c shared_buffers=128MB -c max_connections=100
+    volumes: ["postgres:/var/lib/postgresql/data", "keys:/keys:ro"]
+    networks: [data]
+    depends_on:
+      keys: { condition: service_completed_successfully }
+    healthcheck:
+      # Over TCP: the first start answers on the socket before it is ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U winky"]
+      interval: 3s
+      retries: 40
+    mem_limit: 512m
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+    mem_limit: 128m
+
+  # Brings the tables up to date, then ends.
+  tables:
+    <<: *common
+    image: zackriver/winky-tables:1.0.0
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: tables }
+    restart: "no"
+    volumes: [keys:/keys:ro]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # The servers. Any number of them can run at once.
+  api:
+    <<: *common
+    image: zackriver/winky-api:1.0.0
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: api }
+    init: true
+    environment:
+      REDIS_URL: redis://redis:6379
+      SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+      LIVEKIT_URL: http://livekit:7880
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5290}
+      # Passwords and cookies travel openly on http. Only this computer may do that.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes: ["files:/data/files", "keys:/keys:ro"]
+    networks: [data, front]
+    depends_on:
+      tables: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # Time to finish what it began.
+    stop_grace_period: 30s
+    mem_limit: 384m
+
+  # Carries the sound and pictures of calls, locked by the devices.
+  livekit:
+    <<: *common
+    image: livekit/livekit-server:v1.14.1
+    command: --key-file /keys/livekit.yaml
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7893, udp_port: 7894, node_ip: 127.0.0.1 }
+        room: { auto_create: false }
+        webhook: { api_key: winky, urls: [http://web/api/calls/news] }
+        logging: { level: warn }
+    ports: ["127.0.0.1:7893:7893", "127.0.0.1:7894:7894/udp"]
+    volumes: [keys:/keys:ro]
+    networks: [front]
+    depends_on:
+      keys: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7880/"]
+      interval: 3s
+      retries: 20
+    mem_limit: 256m
+
+  # A mailbox for this computer only. It catches every email.
+  mail:
+    <<: *common
+    image: axllent/mailpit:v1.31
+    ports: ["127.0.0.1:8126:8025"]
+    networks: [front]
+    mem_limit: 64m
+
+  # The one door: the app itself, and the way to the servers and the calls.
+  web:
+    <<: *common
+    image: zackriver/winky-web:1.0.0
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: web }
+    ports: [{ host_ip: 127.0.0.1, published: "${PORT:-5290}", target: 80 }]
+    networks: [front]
+    depends_on:
+      api: { condition: service_healthy }
+      livekit: { condition: service_healthy }
+    mem_limit: 128m
+
+networks:
+  # No way in or out: only the servers reach the database and Redis.
+  data: { internal: true }
+  front:
+
+volumes:
+  keys:
+  postgres:
+  redis:
+  files:

@@ -9,7 +9,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['line'], ['json', { outputFile: 'results.json' }]],
   use: {
-    baseURL: 'http://localhost:5273',
+    // Another copy of the app can be tested too, for example the finished images.
+    baseURL: process.env.APP_URL ?? 'http://localhost:5273',
     screenshot: 'only-on-failure',
     actionTimeout: 10_000,
     launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream=fps=5'] },

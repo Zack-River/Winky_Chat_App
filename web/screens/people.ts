@@ -11,6 +11,9 @@ export const test = base.extend<{ closing: void }>({
   ],
 });
 
+/** Where the app under test is. The server answers only to its own address. */
+export const origin = process.env.APP_URL ?? 'http://localhost:5273';
+export const mailbox = process.env.MAIL_URL ?? 'http://mail:8025';
 export const secret = 'correct horse battery';
 const run = Math.floor(Math.random() * 2 ** 32).toString(36);
 const block = Math.floor(Math.random() * 250);
@@ -95,7 +98,7 @@ export async function meet(me: Person, other: Person) {
 }
 
 export async function linkOf(person: Person): Promise<string> {
-  const answer = await person.page.request.post('/api/me/link', { headers: { origin: 'http://localhost:5273' } });
+  const answer = await person.page.request.post('/api/me/link', { headers: { origin } });
   expect(answer.ok()).toBe(true);
   return (await answer.json()).code;
 }

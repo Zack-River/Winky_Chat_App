@@ -93,7 +93,8 @@ test('P7-40 Turning a phone, or opening the keyboard, keeps the newest message i
   await meet(mona, omar);
   await meet(omar, mona);
   for (let n = 1; n <= 20; n += 1) await write(omar, `Line ${n}`);
-  await expect(bubble(mona, 'Line 20')).toBeInViewport();
+  // On a very busy computer the twentieth message took up to 11 seconds, and always came.
+  await expect(bubble(mona, 'Line 20')).toBeInViewport({ timeout: 30_000 });
   await mona.page.setViewportSize({ width: sizes.phone.width, height: 460 });
   await expect(bubble(mona, 'Line 20')).toBeInViewport();
   await mona.page.setViewportSize({ width: sizes.phone.height, height: sizes.phone.width });
