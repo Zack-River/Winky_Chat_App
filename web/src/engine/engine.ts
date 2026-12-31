@@ -11,6 +11,7 @@ import type {
   Content,
   Envelope,
   FileRef,
+  Later,
   Locked,
   Message,
   Outgoing,
@@ -34,6 +35,7 @@ export interface News {
   chats: undefined;
   messages: { chatId: number };
   outbox: undefined;
+  later: undefined;
   account: undefined;
   contacts: undefined;
   connection: undefined;
@@ -70,6 +72,8 @@ export class Engine {
   /** "chat:number" of the messages I starred. */
   stars = new Set<string>();
   outbox: Outgoing[] = [];
+  /** Messages that the server sends at their time. */
+  later: Later[] = [];
   readonly calls = new Calls(this, () => this.tell('calls'));
   contacts: Contact[] = [];
   standing: Standing = 'ready';
@@ -110,6 +114,7 @@ export class Engine {
     for (const chat of await store.chats()) engine.chats.set(chat.id, chat);
     for (const held of await store.allHeld()) engine.held.set(held.chatId, held);
     engine.outbox = await store.outbox();
+    engine.later = (await store.note<Later[]>('later')) ?? [];
     engine.contacts = (await store.note<Contact[]>('contacts')) ?? [];
     engine.stars = new Set(await store.note<string[]>('stars'));
     engine.standing = (await store.note<Standing>('standing')) ?? 'needs_approval';
@@ -147,9 +152,11 @@ export class Engine {
     socket.on('marks', (marks) => void this.applyMarks(marks));
     socket.on('chat', ({ chatId }: { chatId: number }) => void this.refreshChat(chatId).catch(() => undefined));
     socket.on('call', () => void this.calls.look());
+    socket.on('later', () => void this.readLater().catch(() => undefined));
     socket.on('keys', ({ userId }: { userId: number }) => {
       this.crypto.peopleChanged([userId]);
       if (this.calls.running.size) void this.calls.look();
+      void this.lockAgain(userId).catch(() => undefined);
       if (userId === this.account.id) void this.checkStanding().catch(() => undefined);
     });
     socket.on('mail', () => void this.takeMail());
@@ -159,6 +166,8 @@ export class Engine {
   }
 
   close(): void {
+    // Signing out is told twice: by the answer, and by the server that ends the connection.
+    if (this.isClosed) return;
     this.isClosed = true;
     clearTimeout(this.retry);
     clearInterval(this.sweep);
@@ -248,6 +257,7 @@ export class Engine {
     }
     await this.openWaiting([...this.chats.keys()]);
     for (const chat of this.chats.values()) await this.markDelivered(chat.id);
+    await this.readLater();
   }
 
   private line: Promise<unknown> = Promise.resolve();
@@ -405,6 +415,7 @@ export class Engine {
     try {
       const chat = await this.api.get<Chat>(`/chats/${chatId}`);
       await this.keepChat(chat);
+      void this.lockAgain().catch(() => undefined);
       if (chat.lastNumber > (this.held.get(chatId)?.to ?? 0) || chat.lastChange > (this.held.get(chatId)?.change ?? 0))
         void this.sync();
       return chat;
@@ -557,6 +568,81 @@ export class Engine {
     await this.store.addOutgoing(row);
     await this.readOutbox();
     void this.empty();
+  }
+
+  // ---- Messages sent later. The server keeps them, so this device may be off when they leave.
+
+  private readingLater: Promise<unknown> = Promise.resolve();
+
+  /** Reads which messages wait. One at a time, so an old answer never takes the place of a new one. */
+  readLater(): Promise<void> {
+    const next = this.readingLater.then(async () => {
+      const rows = await this.api.get<Omit<Later, 'content'>[]>('/me/later');
+      const known = new Map(this.later.map((row) => [row.body.ciphertext, row.content]));
+      const read = async (row: Omit<Later, 'content'>): Promise<Later> => {
+        const before = known.get(row.body.ciphertext);
+        if (before) return { ...row, content: before };
+        const opened = await this.crypto.open(row, row.body, messageType);
+        const isReal = opened.state === 'open' && opened.content.clientId === row.clientId;
+        return { ...row, content: isReal ? opened.content.content : null };
+      };
+      this.later = await Promise.all(rows.map(read));
+      await this.store.putNote('later', this.later);
+      this.tell('later');
+      void this.lockAgain().catch(() => undefined);
+    });
+    this.readingLater = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Needs a connection: from then on it is the server that sends it. Asked twice with one id, it waits once. */
+  async sendLater(chatId: number, content: Content, sendAt: string, clientId: string): Promise<void> {
+    const inside = { clientId, kind: 'MESSAGE', replyTo: null, content };
+    await this.locked(chatId, messageType, inside, (body, keyRound) =>
+      this.api.post(`/chats/${chatId}/later`, { clientId, keyRound, body, sendAt }),
+    );
+    await this.readLater();
+  }
+
+  /** Other words or another time. A time that is over means now. */
+  async changeLater({ id, chatId, clientId }: Later, content: Content, sendAt: string): Promise<void> {
+    const inside = { clientId, kind: 'MESSAGE', replyTo: null, content };
+    await this.locked(chatId, messageType, inside, (body, keyRound) =>
+      this.api.put(`/me/later/${id}`, { keyRound, body, sendAt }),
+    );
+    await this.readLater();
+  }
+
+  async cancelLater({ id }: Later): Promise<void> {
+    await this.api.delete(`/me/later/${id}`);
+    await this.readLater();
+  }
+
+  private lockingAgain: Promise<void> = Promise.resolve();
+
+  /**
+   * The devices in a chat changed, so what waits there would open for the old ones only. It is locked for those of
+   * now. One that already failed stays as it is: its time is over, and its writer decides. One round after the other,
+   * so a change in the middle of one is seen by the next.
+   */
+  private lockAgain(changedUserId?: number): Promise<void> {
+    const next = this.lockingAgain.then(async () => {
+      const waiting = this.later.filter(({ failedReason, content }) => !failedReason && content);
+      if (!waiting.length || !this.isConnected || this.standing !== 'ready') return;
+      if (changedUserId) {
+        for (const chatId of new Set(waiting.map((row) => row.chatId))) {
+          const isTheirs = this.chats.get(chatId)?.members.some(({ person }) => person.id === changedUserId);
+          if (isTheirs) await this.keysChanged(chatId);
+        }
+      }
+      const old = waiting.filter(({ chatId, keyRound }) => (this.chats.get(chatId)?.keyRound ?? keyRound) !== keyRound);
+      for (const row of old) {
+        // Refused, for example because I may not write there now. At its time the server says so.
+        await this.changeLater(row, row.content!, row.sendAt).catch(() => undefined);
+      }
+    });
+    this.lockingAgain = next.catch(() => undefined);
+    return next;
   }
 
   private async readOutbox(): Promise<void> {

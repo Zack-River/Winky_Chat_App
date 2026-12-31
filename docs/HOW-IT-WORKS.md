@@ -16,6 +16,8 @@ flowchart LR
   A --> F[(Locked files)]
   S <-- locked sound and pictures --> L[Call server, LiveKit]
   A -- passes, and who may stay --> L
+  A -- locked notifications --> N[Push service of the browser's maker]
+  N --> W[Service worker]
 ```
 
 The engine (`web/src/engine`) knows nothing about screens. It holds the chats, the queue of what waits to leave, and the keys. The screens draw what it has, so an open app and one without a connection run the same code.
@@ -69,6 +71,36 @@ The server decides who may be in a call, and the call server only carries it. Wh
 
 A call that nobody answers ends after 45 seconds. News from the call server are only a hint: the server asks it who is really there, also every 15 seconds without any news. So a call ends even when a browser disappears.
 
+## A message sent later
+
+```mermaid
+sequenceDiagram
+  participant M as Mona's device
+  participant S as Server
+  participant O as Omar's device
+  M->>S: The locked message, its key round and its time
+  Note over M: May be off from here on
+  opt Omar adds a device, or someone leaves
+    S-->>M: The devices changed
+    M->>S: The same message, locked for the devices of now
+  end
+  S->>S: Its time comes
+  alt The key round is still right
+    S->>S: Give it the next number, and take it off the list, in one step
+    S-->>O: A message like any other
+  else No device of Mona was on to lock it again
+    S-->>M: Not sent, and why. Mona decides
+  end
+```
+
+The server looks for due messages every three seconds. Each is claimed and sent in one database step, so two servers at once never send it twice, and it is either taken back or sent, never both.
+
+## A notification
+
+The server sends it to every device where the person turned notifications on, and the device shows nothing while they have Winky in front of them. The server waits a moment first: whoever reads the message at once is not disturbed. The notice holds who wrote, in which chat, and how many messages wait. It cannot hold what was written, because the server does not know it.
+
+The browser's maker carries it. It is locked for that one browser, so the maker sees that something came, and when, but not from whom. The server sends only to the known push services, never to another address a device may name.
+
 ## Catching up
 
 Every chat has two counters. `lastNumber` grows with each message, and `lastChange` with each edit, reaction, vote, pin or deletion. A device sends the two numbers it reached for each chat, and receives only what came after them. The live connection is a shortcut: if a number is missing in between, the device asks for the rest.
@@ -94,6 +126,8 @@ Without another device, the 56-character recovery key does the same. It is shown
 It cannot read: message text, pictures, files, voice notes, poll questions and choices, which emoji someone reacted with, or the private keys.
 
 It can see: usernames, names, profile photos and contacts, who is in which chat, group names, photos and descriptions, when messages are sent and how large they are, that someone reacted, and which number in a poll someone chose.
+
+It also sees when a message that waits should leave, and for notifications an address at the browser's maker.
 
 Of a call, it can see who is in it, from which device, when and for how long, and whether it is voice, video or a shared screen. The call server also sees internet addresses and how loud someone is, which it uses to show who speaks. Neither can hear the sound or see the pictures.
 

@@ -15,8 +15,10 @@ export default defineConfig({
     launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream=fps=5'] },
   },
   projects: [
-    { name: 'chromium', testIgnore: '4-*' },
+    { name: 'chromium', testIgnore: ['4-*', '5-*'] },
     // Each call locks and draws several pictures at once, which is work for a whole computer.
     { name: 'calls', testMatch: '4-*', workers: 2 },
+    // The small browser of the others refuses every notification. This is the whole one, also without a window.
+    { name: 'later', testMatch: '5-*', use: { channel: 'chromium' } },
   ],
 });

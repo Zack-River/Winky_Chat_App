@@ -95,12 +95,13 @@ function KeyNag() {
 function Row({ chat, isOpen }: { chat: Chat; isOpen: boolean }) {
   const say = useSay();
   const { when } = useTimes();
-  const engine = useNews('outbox');
+  const engine = useNews('outbox', 'later');
   const face = useFace(chat);
   const last = useLast(chat.id);
   const typing = useTyping(chat.id);
   const draft = drafts.get(chat.id);
   const unread = engine.unread(chat);
+  const notSent = engine.later.filter((row) => row.chatId === chat.id && row.failedReason).length;
   const waiting = engine.outbox.findLast((row) => row.chatId === chat.id);
   return (
     <Link to={`/chat/${chat.id}`} className="chat-row" isOn={isOpen}>
@@ -126,6 +127,12 @@ function Row({ chat, isOpen }: { chat: Chat; isOpen: boolean }) {
           </span>
           <span className="badges">
             {waiting && <Icon name="clock" size={16} />}
+            {notSent > 0 && (
+              <span className="error" title={say('laterFailed', { n: notSent })}>
+                <span className="sr">{say('laterFailed', { n: notSent })}</span>
+                <Icon name="clock" size={16} />
+              </span>
+            )}
             {isMuted(chat.mine.mutedUntil) && <Icon name="mute" size={16} />}
             {chat.mine.pinnedAt && <Icon name="pin" size={16} />}
             {unread > 0 && (

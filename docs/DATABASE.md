@@ -391,7 +391,6 @@ erDiagram
     int key_round
     string body_locked
     timestamptz_6 send_at
-    int sent_number "may be empty"
     varchar_40 failed_reason "may be empty"
     timestamptz_6 created_at
   }
@@ -464,4 +463,4 @@ These hold even if the code is wrong. All of them, with the partial indexes, are
 
 ## What is not used yet
 
-`promises`, `scheduled_messages` and `push_subscriptions` are ready for the next step of the plan. No screen writes to them today. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.
+`promises` is ready for a later step of the plan. No screen writes to it today. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.

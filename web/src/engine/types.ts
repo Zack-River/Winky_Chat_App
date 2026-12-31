@@ -178,6 +178,22 @@ export interface Message extends Envelope {
   words: string[];
 }
 
+/** A message that waits on the server for its time. */
+export interface Later {
+  id: number;
+  chatId: number;
+  senderId: number;
+  deviceId: number;
+  clientId: string;
+  /** The devices it was locked for. When they change, it is locked again. */
+  keyRound: number;
+  body: Locked;
+  sendAt: string;
+  failedReason: string | null;
+  /** Empty while this device has no key for it. */
+  content: Content | null;
+}
+
 export interface Outgoing {
   id?: number;
   chatId: number;

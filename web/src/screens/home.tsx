@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type Key, refusal, useSay } from '../app/language.ts';
 import { go, useRoute } from '../app/route.ts';
+import { useNotifications } from '../app/push.ts';
 import { useEngine, useNews } from '../app/state.ts';
 import { Button, Dialog, Icon, type IconName, Link, useToast } from '../app/ui.tsx';
 import type { Refusal } from '../engine/api.ts';
@@ -16,6 +17,7 @@ export function Home() {
   const [part = 'chats', id, more] = useRoute();
   const engine = useNews('chats');
   const say = useSay();
+  useNotifications();
   const chatId = part === 'chat' ? Number(id) : 0;
   const unread = [...engine.chats.values()].filter(
     (chat) => !isMuted(chat.mine.mutedUntil) && engine.unread(chat),

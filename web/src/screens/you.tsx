@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { getLook, type Look, setLook } from '../app/app.tsx';
 import { type Key, LanguageContext, useSay, useTimes } from '../app/language.ts';
+import { type Notifying, notifying, turnOff, turnOn } from '../app/push.ts';
 import { go } from '../app/route.ts';
 import { addPasskey } from '../app/session.ts';
 import { faceOf, useEngine, useNews } from '../app/state.ts';
@@ -90,6 +91,7 @@ export function You() {
           </span>
         </Link>
         <Devices />
+        <Notifications />
         <section className="card">
           <Choose
             label={say('language')}
@@ -211,6 +213,35 @@ function Devices() {
         <Button kind="quiet" onClick={() => engine.api.delete('/me/devices').then(read)}>
           {say('signOutOthers')}
         </Button>
+      )}
+    </section>
+  );
+}
+
+function Notifications() {
+  const say = useSay();
+  const engine = useNews('connection');
+  const toast = useToast();
+  const [state, setState] = useState<Notifying>();
+  const read = () =>
+    notifying().then(setState, (error: { code?: string }) => error?.code !== 'offline' && setState('none'));
+  useEffect(() => void read(), [engine.isConnected]);
+  const change = async (isOn: boolean) => {
+    // The browser may fail for reasons of its own, for example when it reaches no push service.
+    await (isOn ? turnOn() : turnOff()).catch(toast.refused);
+    await read();
+  };
+  if (!state) return null;
+  return (
+    <section className="card">
+      <h2 className="with-icon">
+        <Icon name="bell" />
+        {say('notifications')}
+      </h2>
+      {state === 'none' || state === 'blocked' ? (
+        <p className="hint">{say(state === 'none' ? 'notifyNone' : 'notifyBlocked')}</p>
+      ) : (
+        <Switch label={say('notifyHere')} hint={say('notifyText')} isOn={state === 'on'} onChange={change} />
       )}
     </section>
   );

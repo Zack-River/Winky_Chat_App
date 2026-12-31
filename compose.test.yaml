@@ -9,6 +9,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       PUBLIC_URL: http://localhost:5273
       LIVEKIT_URL: http://web-test:7880
+      PUSH_HOSTS: push.test
     ports: !reset []
     healthcheck: { interval: 1s, start_period: 60s }
 

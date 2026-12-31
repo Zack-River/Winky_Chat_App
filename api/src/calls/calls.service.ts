@@ -43,6 +43,8 @@ const everyone = ({ callMembers }: FullCall) => [...new Set(callMembers.map(({ u
 export class CallsService implements OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger('Calls');
   private timer?: ReturnType<typeof setInterval>;
+  /** Hear when a call begins to ring. */
+  readonly onRinging: ((call: { id: string; chatId: number; startedById: number }) => void)[] = [];
 
   constructor(
     private readonly config: AppConfig,
@@ -113,7 +115,9 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap, OnApp
       return this.enter(tx, place, made, me);
     });
     if (id !== input.id) await this.server.close(input.id);
-    return this.letIn(me, id, chatId);
+    const answer = await this.letIn(me, id, chatId);
+    if (id === input.id) for (const hear of this.onRinging) hear({ id, chatId, startedById: me.id });
+    return answer;
   }
 
   async join(me: Actor, id: string) {

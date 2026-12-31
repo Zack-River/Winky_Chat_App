@@ -107,7 +107,7 @@ const page = [
   '',
   '## What is not used yet',
   '',
-  '`promises`, `scheduled_messages` and `push_subscriptions` are ready for the next step of the plan. No screen writes to them today. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.',
+  '`promises` is ready for a later step of the plan. No screen writes to it today. Reports are stored, but there is no screen to answer them. A call never ends as `FAILED` yet.',
   '',
 ].join('\n');
 writeFileSync(at('docs/DATABASE.md'), page);

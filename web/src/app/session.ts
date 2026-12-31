@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import { Api, type Refusal } from '../engine/api.ts';
 import { Engine } from '../engine/engine.ts';
 import type { Account } from '../engine/types.ts';
+import { stop } from './push.ts';
 
 export const api = new Api();
 const nameOf = ({ id, deviceId }: Account) => `winky-${id}-${deviceId}`;
@@ -46,6 +47,7 @@ export const drafts = {
 
 /** Removes everything this device kept: messages, files, drafts and keys. */
 export async function forget(): Promise<void> {
+  await stop().catch(() => undefined);
   const own = Object.keys(localStorage).filter((key) => key === 'account' || key.startsWith('draft:'));
   own.forEach((key) => localStorage.removeItem(key));
   const all = await indexedDB.databases();

@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-191 tests, 0 failed. Checked up to step 8.
+223 tests, 0 failed. Checked up to step 9.
 
 ## Step 1
 
@@ -197,3 +197,26 @@ Written by `scripts/step.mjs`. Do not edit.
 | P8-21 | A missed call shows in the chat, and one press calls back | 1 | Passed |
 | P8-22 | Every call screen fits and can be read | 6 | Passed |
 | P8-23 | Hanging up ends a call of two, even when the news of it was faster | 1 | Passed |
+
+## Step 9
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P9-01 | A message written for later leaves at its time, once, and is a message like any other | 4 | Passed |
+| P9-02 | It leaves while every device of its writer is off | 1 | Passed |
+| P9-03 | It can be changed or taken back until it leaves, on any device of mine: it is sent or gone, never both | 3 | Passed |
+| P9-04 | A device that came after it was written reads it too, because it was locked again | 1 | Passed |
+| P9-05 | When no device was there to lock it again, it is not sent, and its writer is told and decides | 3 | Passed |
+| P9-06 | Whoever may not write at that time does not, and a deleted account leaves nothing | 1 | Passed |
+| P9-07 | Two servers at once send each message once, and in order | 1 | Passed |
+| P9-08 | A message sent later does not mark as read what its writer has not seen | 1 | Passed |
+| P9-09 | A notification says who wrote and where, never what, and only that browser opens it | 2 | Passed |
+| P9-10 | Nobody is told who reads it at once, wrote it, muted the chat, or left | 1 | Passed |
+| P9-11 | A call rings as a notification, and a missed one says so | 1 | Passed |
+| P9-12 | A browser that is gone is forgotten, and a passing trouble is tried again | 1 | Passed |
+| P9-13 | The server calls the push services of browsers, and no other address | 1 | Passed |
+| P9-14 | A device that signed out gets nothing, and one browser never gets the news of two people | 1 | Passed |
+| P9-15 | A message is planned from the chat, changed, sent now and taken back, on a computer and a phone | 2 | Passed |
+| P9-16 | Notifications are turned on and off for this device, and signing out ends them | 1 | Passed |
+| P9-17 | A notification shows who wrote, opens the chat, and goes once it is read | 1 | Passed |
+| P9-18 | The new screens fit and can be read | 6 | Passed |

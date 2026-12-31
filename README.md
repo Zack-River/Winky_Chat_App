@@ -15,6 +15,8 @@ This is a personal project. The people in the pictures are invented, and there i
 - **Works offline.** The app opens, searches and writes without a connection. What you wrote leaves by itself later, once and in order.
 - **Groups up to 256 people**, with admins, invite links, approval for new people, and polls.
 - **Calls:** voice, video and a shared screen, for two people or a group of up to 16. The sound and pictures are encrypted on the devices. A missed call stays in the chat, and one press calls back.
+- **Messages sent later.** Pick a day and a time, and the message leaves then, even if your devices are off. Until it leaves you can change it, send it now or delete it.
+- **Notifications** for messages and calls while Winky is closed. They say who wrote, never what.
 - **The rest of a chat:** answers, edits, reactions, forwarding, pins, stars, disappearing messages, sent, delivered and read marks, and the wink.
 
 ## The hard parts
@@ -23,13 +25,14 @@ This is a personal project. The people in the pictures are invented, and there i
 - **A device that was away.** Each chat keeps two counters, one for messages and one for changes to them. A device says how far it got and receives only the rest, even when messages arrived out of order.
 - **Nothing twice.** Each message has an id made on the device. If the answer is lost and it is sent again, the server returns the first one.
 - **A call whose people change.** The key of a call is made on a device and sent locked, like a message. When someone is taken out, the others switch to a new key, and the call goes on. One test joins with a valid pass and the wrong key, and gets no picture and no sound.
+- **A message that waits, and new devices.** The server keeps it locked, so it cannot lock it again when someone adds a device. Your own devices do that as soon as one is on. If none was, the message is not sent to the wrong set of devices: you are told, and you decide.
 - **A server that lies.** The tests also play a dishonest server that adds a device, moves a reaction to another message or swaps a file. The app refuses each one.
 
 [How it works](docs/HOW-IT-WORKS.md) says exactly what the server can and cannot see. [Diagrams](docs/DIAGRAMS.md) show the architecture, the data flow, the keys and the calls, and [the database](docs/DATABASE.md) shows every table.
 
 ## Tests
 
-191 automated tests cover 154 planned cases, and all pass. GitHub runs the same check on every push.
+223 automated tests cover 172 planned cases, and all pass. GitHub runs the same check on every push.
 
 [docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
 
@@ -49,7 +52,7 @@ To run every check:
 ```sh
 export COMPOSE_FILE=compose.yaml:compose.test.yaml
 docker compose run --rm --no-deps web npm ci
-sh scripts/check.sh 8
+sh scripts/check.sh 9
 ```
 
 ## Built with
@@ -58,7 +61,8 @@ TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, 
 
 ## What is not there yet
 
-- Notifications, and messages sent later. A call rings only while Winky is open.
+- Notifications were tested with a stand-in for the push services of Google, Mozilla and Apple, not yet through the real ones, and not in Safari.
+- Only text can be sent later. Files and answers to a message cannot.
 - Calls have been tested on one computer, with the browser's test camera and microphone. They have not been tried between real phones or over a poor connection.
 - Nobody independent has reviewed the security. Please do not trust it with something that could hurt you.
 

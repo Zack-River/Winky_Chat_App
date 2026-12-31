@@ -8,6 +8,7 @@ import { CallButtons } from './call.tsx';
 import { gist } from './chats.tsx';
 import { Composer } from './composer.tsx';
 import { Offline } from './home.tsx';
+import { LaterLine } from './later.tsx';
 import { Bubble, OutgoingBubble } from './message.tsx';
 
 const page = 50;
@@ -329,10 +330,18 @@ function Foot({
   else if (chat.kind === 'GROUP' && chat.onlyAdminsWrite && role === 'MEMBER') why = say('adminsOnly');
   else if (chat.kind === 'DIRECT' && (!other || other.state === 'LEFT' || other.person.isDeleted))
     why = say('cannotWrite');
-  if (why) return <p className="foot-card">{why}</p>;
+  if (why) {
+    return (
+      <>
+        <LaterLine chat={chat} />
+        <p className="foot-card">{why}</p>
+      </>
+    );
+  }
   return (
     <>
       {other?.state === 'REQUESTED' && <p className="foot-note">{say('waitsAnswer', { name: face.name })}</p>}
+      <LaterLine chat={chat} />
       <Composer key={edited?.number ?? 0} chat={chat} answer={answer} edited={edited} onDone={onDone} />
     </>
   );

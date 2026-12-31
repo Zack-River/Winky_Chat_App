@@ -1327,6 +1327,35 @@ summary {
   text-align: center;
   align-items: center;
 }
+.later {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.later.error {
+  color: var(--bad);
+}
+dialog textarea {
+  padding: 12px 14px;
+  resize: vertical;
+}
+.words {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+}
 .foot-note {
   padding: 8px 16px;
   background: var(--chip);

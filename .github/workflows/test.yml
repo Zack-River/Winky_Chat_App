@@ -23,4 +23,4 @@ jobs:
           sudo env COMPOSE_FILE=compose.yaml:compose.test.yaml docker compose run --rm --no-deps -T web npm ci
           sudo docker compose up -d --wait postgres redis
       - name: The same checks as on a developer's computer
-        run: sudo env "PATH=$PATH" sh scripts/check.sh 8
+        run: sudo env "PATH=$PATH" sh scripts/check.sh 9

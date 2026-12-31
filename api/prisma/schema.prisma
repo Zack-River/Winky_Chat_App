@@ -479,7 +479,6 @@ model ScheduledMessage {
   keyRound     Int      @map("key_round")
   bodyLocked   String   @map("body_locked")
   sendAt       DateTime @map("send_at") @db.Timestamptz(6)
-  sentNumber   Int?     @map("sent_number")
   failedReason String?  @map("failed_reason") @db.VarChar(40)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   sender       Member   @relation(fields: [chatId, senderId], references: [chatId, userId], onDelete: Cascade, onUpdate: NoAction)

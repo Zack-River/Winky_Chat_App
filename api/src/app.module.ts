@@ -5,6 +5,7 @@ import { CallsModule } from './calls/calls.module.js';
 import { ChatsModule } from './chats/chats.module.js';
 import { KeysModule } from './keys/keys.module.js';
 import { FilesModule } from './files/files.module.js';
+import { PushModule } from './push/push.module.js';
 import { LiveModule } from './live/live.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -25,6 +26,7 @@ import { MailModule } from './mail/mail.service.js';
     ChatsModule,
     CallsModule,
     FilesModule,
+    PushModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],

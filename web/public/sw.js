@@ -47,3 +47,80 @@ async function dropOlder(cache, url) {
   const old = (await cache.keys()).filter((one) => one.url !== url && plain(one.url) === plain(url));
   await Promise.all(old.map((one) => cache.delete(one)));
 }
+
+// ---- Notifications. They say who and where. What a message says is known only inside the app, which is closed now.
+
+const words = {
+  en: {
+    MESSAGE: 'New message',
+    many: 'New messages: {n}',
+    WINK: 'Winked at you',
+    POLL: 'New question',
+    request: 'Wants to talk to you',
+    call: 'Is calling you',
+    missed: 'Missed call',
+    not_sent: 'A message you wrote for later was not sent',
+  },
+  ar: {
+    MESSAGE: 'رسالة جديدة',
+    many: 'رسايل جديدة: {n}',
+    WINK: 'غمزلك',
+    POLL: 'سؤال جديد',
+    request: 'عايز يكلمك',
+    call: 'بيتصل بيك',
+    missed: 'مكالمة فايتة',
+    not_sent: 'رسالة كنت كاتبها لبعدين ما اتبعتتش',
+  },
+};
+
+self.addEventListener('push', (event) => event.waitUntil(notify(event.data.json())));
+
+async function notify({ type, kind, chatId, callId, group, from, count, language }) {
+  const open = await self.clients.matchAll({ type: 'window' });
+  // Whoever looks at Winky right now sees it there.
+  if (open.some(({ focused, visibilityState }) => focused && visibilityState === 'visible')) return;
+  const isCall = type === 'call';
+  const say = words[language] ?? words.en;
+  let body = type === 'message' ? (say[kind] ?? say.MESSAGE) : say[type];
+  if (type === 'message' && kind === 'MESSAGE' && count > 1) body = say.many.replace('{n}', count);
+  // The ringing is over when anything newer comes from that chat.
+  for (const old of await self.registration.getNotifications()) {
+    if (old.data?.callId && old.data.chatId === chatId) old.close();
+  }
+  await self.registration.showNotification(group ?? from, {
+    body: group && type !== 'not_sent' ? `${from}: ${body}` : body,
+    // A newer one takes the place of the older one of the same chat.
+    tag: isCall ? `call-${callId}` : type === 'not_sent' ? `later-${chatId}` : `chat-${chatId}`,
+    renotify: true,
+    requireInteraction: isCall,
+    icon: '/icon-192.png',
+    lang: language,
+    dir: language === 'ar' ? 'rtl' : 'ltr',
+    data: { type, chatId, callId },
+  });
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openChat(`/chat/${event.notification.data.chatId}`));
+});
+
+async function openChat(path) {
+  const [app] = await self.clients.matchAll({ type: 'window' });
+  if (!app) return self.clients.openWindow(path);
+  app.postMessage({ open: path });
+  await app.focus();
+}
+
+// The browser changes its address now and then, and tells only this file.
+self.addEventListener('pushsubscriptionchange', (event) => event.waitUntil(renew(event)));
+
+async function renew({ newSubscription, oldSubscription }) {
+  const next = newSubscription ?? (await self.registration.pushManager.subscribe(oldSubscription.options));
+  const { endpoint, keys } = next.toJSON();
+  await fetch('/api/me/push', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ endpoint, keys }),
+  });
+}

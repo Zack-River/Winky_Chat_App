@@ -5,11 +5,23 @@ import { Button, type Choice, Dialog, Field, Icon, IconButton, MenuButton, Switc
 import { prepare, type Recorder, startRecording } from '../app/media.ts';
 import { drafts } from '../app/session.ts';
 import { toEmoji } from '../app/emoji.ts';
-import type { Attached, Chat, Message } from '../engine/types.ts';
+import type { Engine } from '../engine/engine.ts';
+import type { Attached, Chat, Content, Message } from '../engine/types.ts';
 import { gist } from './chats.tsx';
+import { When } from './later.tsx';
 import { Files, lengthOf } from './message.tsx';
 
 const most = 100 * 1024 * 1024;
+
+/** What the words say: the emoji for them, and the people they name. */
+export function contentOf(engine: Engine, chat: Chat, words: string): Content {
+  const plain = words.trim();
+  const text = engine.account.wordsToEmoji ? toEmoji(plain) : plain;
+  const mentions = chat.members
+    .filter(({ person }) => text.includes(`@${person.username}`))
+    .map(({ person }) => person.id);
+  return { ...(text && { text }), ...(mentions.length && { mentions }) };
+}
 
 export function Composer({
   chat,
@@ -32,6 +44,7 @@ export function Composer({
   const [recorder, setRecorder] = useState<Recorder>();
   const [isPoll, setPoll] = useState(false);
   const [isOver, setOver] = useState(false);
+  const [isLater, setLater] = useState(false);
   const typedAt = useRef(0);
 
   useEffect(() => {
@@ -68,19 +81,12 @@ export function Composer({
       await engine.edit(edited, plain).catch(toast.refused);
       return onDone();
     }
-    const written = engine.account.wordsToEmoji ? toEmoji(plain) : plain;
-    const mentions = chat.members
-      .filter(({ person }) => written.includes(`@${person.username}`))
-      .map(({ person }) => person.id);
+    const content = contentOf(engine, chat, plain);
     write('');
     setFiles([]);
     typedAt.current = 0;
     onDone();
-    await engine.send(
-      chat.id,
-      { ...(written && { text: written }), ...(mentions.length && { mentions }) },
-      { files, replyTo: answer?.number ?? null },
-    );
+    await engine.send(chat.id, content, { files, replyTo: answer?.number ?? null });
   };
   const wink = () => engine.send(chat.id, null, { kind: 'WINK' });
   const record = async () => {
@@ -224,6 +230,9 @@ export function Composer({
         {!text && !files.length && !edited && (
           <IconButton name="wink" label={say('wink')} onClick={() => void wink()} />
         )}
+        {text.trim() && !files.length && !edited && !answer && (
+          <IconButton name="clock" label={say('sendLater')} onClick={() => setLater(true)} />
+        )}
         {text.trim() || files.length || edited ? (
           <Button kind="main" className="square" aria-label={say('send')} onClick={send}>
             <Icon name="send" />
@@ -234,6 +243,7 @@ export function Composer({
           </Button>
         )}
       </div>
+      {isLater && <When chat={chat} text={text} onDone={() => write('')} onClose={() => setLater(false)} />}
       {isPoll && <NewPoll chat={chat} onClose={() => setPoll(false)} />}
     </div>
   );

@@ -15,7 +15,9 @@
 11. [A file](#a-file)
 12. [Someone leaves a group](#someone-leaves-a-group)
 13. [A call, from start to end](#a-call-from-start-to-end)
-14. [How it is checked](#how-it-is-checked)
+14. [A message sent later](#a-message-sent-later)
+15. [A notification](#a-notification)
+16. [How it is checked](#how-it-is-checked)
 
 ## Who and what is around it
 
@@ -43,6 +45,8 @@ flowchart TB
   API -->|rooms and passes| LK
   LK -->|signed news| API
   API --> ML[mail]
+  API -->|locked notifications| PS[push service of the browser's maker]
+  PS --> B
 ```
 
 Each box is a container in `compose.yaml`. On a computer for development, `mail` is a mailbox that catches everything.
@@ -70,6 +74,8 @@ flowchart TB
   files --> account
   calls --> chats
   calls --> live
+  push --> chats
+  push --> calls
   health --> database
 ```
 
@@ -79,10 +85,11 @@ flowchart TB
 | `account` | My name, privacy, password, email, devices, deleting the account |
 | `keys` | Public keys, letters between devices, the locked copy of chat keys |
 | `people` | Finding someone, contacts, blocks, links, reports |
-| `chats` | Chats, groups, messages and their changes, catching up |
+| `chats` | Chats, groups, messages and their changes, catching up, messages sent later |
 | `files` | Locked files, photos, and the cleaning round each minute |
 | `live` | The live connection, and who is online |
 | `calls` | Ringing, passes, the call's key, and how it ended |
+| `push` | Notifications for devices where Winky is closed |
 
 ## Inside the app
 
@@ -292,6 +299,39 @@ stateDiagram-v2
 ```
 
 Each end is written into the chat as a message, with how long the call was.
+
+## A message sent later
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting: written, locked, with a time
+  Waiting --> Waiting: other words, another time, or locked again for new devices
+  Waiting --> Sent: its time comes, or "Send now"
+  Waiting --> [*]: deleted by its writer
+  Waiting --> NotSent: the devices changed and nobody locked it again, or its writer may not write there now
+  NotSent --> Sent: "Send now"
+  NotSent --> Waiting: a new time
+  NotSent --> [*]: deleted by its writer
+  Sent --> [*]
+```
+
+## A notification
+
+```mermaid
+flowchart TB
+  N[A new message or call] --> W{Muted, or written by me?}
+  W -->|yes| X[Nothing]
+  W -->|no| R{Read within a moment on another device?}
+  R -->|yes| X
+  R -->|no| L[Lock it for this one browser] --> P[Push service]
+  P -->|the browser is gone| F[Forget its address]
+  P -->|busy for now| P
+  P --> S{Winky in front of the person?}
+  S -->|yes| X
+  S -->|no| SHOW[Who and where, in their language]
+  SHOW -->|pressed| O[The chat opens]
+  SHOW -->|read on any device, once Winky runs here| C[It goes away]
+```
 
 ## How it is checked
 

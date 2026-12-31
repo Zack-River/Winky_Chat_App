@@ -67,6 +67,9 @@ const Typing = z.object({ chatId: id });
 
 @Injectable()
 export class MessagesService implements OnModuleInit {
+  /** Hear of every new message, after it is stored and told. */
+  readonly onTold: ((message: Message) => void)[] = [];
+
   constructor(
     private readonly database: DatabaseService,
     private readonly chats: ChatsService,
@@ -125,11 +128,12 @@ export class MessagesService implements OnModuleInit {
     return showMessage(result.message);
   }
 
-  /** The next number. Call it with the chat locked. */
+  /** The next number. Call it with the chat locked. A message sent later says nothing about what its writer has read. */
   async write(
     tx: Tx,
     { chat }: Pick<Place, 'chat'>,
     data: Omit<Prisma.MessageUncheckedCreateInput, 'chatId' | 'number' | 'keyRound' | 'kind'> & { kind: MessageKind },
+    hasRead = true,
   ): Promise<Message> {
     const now = new Date();
     const { lastNumber } = await tx.chat.update({
@@ -143,8 +147,8 @@ export class MessagesService implements OnModuleInit {
     });
     if (data.senderId) {
       // Who writes has read what came before.
-      await tx.member.update({
-        where: { chatId_userId: { chatId: chat.id, userId: data.senderId } },
+      await tx.member.updateMany({
+        where: { chatId: chat.id, userId: data.senderId, ...(hasRead ? {} : { readTo: lastNumber - 1 }) },
         data: { deliveredTo: lastNumber, readTo: lastNumber },
       });
     }
@@ -167,6 +171,7 @@ export class MessagesService implements OnModuleInit {
       showMessage(message),
       exceptDevice,
     );
+    for (const hear of this.onTold) hear(message);
   }
 
   /** One page, before or after a number. */

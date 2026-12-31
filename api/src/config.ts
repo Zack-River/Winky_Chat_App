@@ -20,6 +20,8 @@ const Environment = z.object({
   LIVEKIT_URL: z.url().optional(),
   LIVEKIT_KEY: z.string().default('winky'),
   LIVEKIT_SECRET: z.string().min(32).optional(),
+  /** More places that may carry notifications, besides those of the browsers. For tests. */
+  PUSH_HOSTS: z.string().default(''),
 });
 
 /** Every setting the server reads from its environment, checked once at the start. */
@@ -37,6 +39,7 @@ export class AppConfig {
   readonly mailFrom = this.env.MAIL_FROM;
   readonly filesPath = this.env.FILES_PATH;
   readonly runJobs = this.env.RUN_JOBS;
+  readonly pushHosts = this.env.PUSH_HOSTS.split(',').filter(Boolean);
   readonly calls = this.env.LIVEKIT_URL &&
     this.env.LIVEKIT_SECRET && {
       url: this.env.LIVEKIT_URL,
