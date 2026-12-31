@@ -29,7 +29,7 @@ This is a personal project. The people in the pictures are invented, and there i
 
 ## Tests
 
-189 automated tests cover 152 planned cases, and all pass. GitHub runs the same check on every push.
+191 automated tests cover 154 planned cases, and all pass. GitHub runs the same check on every push.
 
 [docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
 

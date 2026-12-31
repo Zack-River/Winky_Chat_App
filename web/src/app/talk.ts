@@ -61,7 +61,8 @@ export class Talk {
       encryption: { keyProvider: this.keys, worker: this.worker },
       adaptiveStream: true,
       dynacast: true,
-      disconnectOnPageLeave: true,
+      // The page itself says goodbye. From the library it would look like a cut, and this device would come back.
+      disconnectOnPageLeave: false,
       audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       videoCaptureDefaults: { resolution: VideoPresets.h540.resolution },
     });

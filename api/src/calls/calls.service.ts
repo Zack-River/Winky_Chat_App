@@ -125,9 +125,11 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap, OnApp
     // First there and then here. The other way round, a comparison in between would take me for someone who came back.
     await this.server.putOut(id, { userId: me.id, deviceId: me.deviceId });
     const { chatId, message } = await this.inCall(id, me.id, async (tx, place, call) => {
-      const mine = call.callMembers.find((one) => isIn(one) && one.userId === me.id && one.deviceId === me.deviceId);
-      if (mine) await tx.callMember.update({ where: { id: mine.id }, data: { leftAt: new Date() } });
-      return { chatId: call.chatId, message: mine && (await this.settle(tx, place, id, true)) };
+      const mine = call.callMembers.findLast(({ userId }) => userId === me.id);
+      if (mine?.deviceId !== me.deviceId) return { chatId: call.chatId }; // I went on with another device
+      // The news that I am gone may be here before me. Then I count as cut off, but I did hang up.
+      if (isIn(mine)) await tx.callMember.update({ where: { id: mine.id }, data: { leftAt: new Date() } });
+      return { chatId: call.chatId, message: await this.settle(tx, place, id, true) };
     });
     await this.told(id, chatId, message);
   }

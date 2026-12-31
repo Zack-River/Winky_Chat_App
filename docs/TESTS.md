@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-189 tests, 0 failed. Checked up to step 8.
+191 tests, 0 failed. Checked up to step 8.
 
 ## Step 1
 
@@ -101,6 +101,7 @@ Written by `scripts/step.mjs`. Do not edit.
 | P5-10 | Search works on the device, and forgives hamzas, marks and half-typed words | 1 | Passed |
 | P5-11 | A sudden stop never leaves a hole: what is noted as held is stored | 1 | Passed |
 | P5-12 | A new device of somebody without a chat starts empty and ready | 1 | Passed |
+| P5-13 | An answer that is older than the news takes no read mark back | 1 | Passed |
 
 ## Step 6
 
@@ -195,3 +196,4 @@ Written by `scripts/step.mjs`. Do not edit.
 | P8-20 | During a call I can read and write, and come back to it | 1 | Passed |
 | P8-21 | A missed call shows in the chat, and one press calls back | 1 | Passed |
 | P8-22 | Every call screen fits and can be read | 6 | Passed |
+| P8-23 | Hanging up ends a call of two, even when the news of it was faster | 1 | Passed |

@@ -230,8 +230,9 @@ export class Engine {
         more: boolean;
       }>('/sync', { have });
       this.chats.clear();
-      for (const chat of answer.chats) this.chats.set(chat.id, chat);
-      await this.store.putChats(answer.chats);
+      const chats = answer.chats.map((chat: Chat) => this.notOlder(chat));
+      for (const chat of chats) this.chats.set(chat.id, chat);
+      await this.store.putChats(chats);
       await this.crypto.know([
         ...new Set(answer.chats.flatMap(({ members }) => members.map(({ person }) => person.id))),
       ]);
@@ -415,7 +416,33 @@ export class Engine {
     }
   }
 
-  async keepChat(chat: Chat): Promise<Chat> {
+  /** An answer may have left the server before the news that came here first. What only grows never goes back. */
+  private notOlder(chat: Chat): Chat {
+    const known = this.chats.get(chat.id);
+    if (!known) return chat;
+    const later = <T extends number | null | undefined>(now: T, before: T): T =>
+      typeof now === 'number' && typeof before === 'number' && before > now ? before : now;
+    const marks = <T extends { deliveredTo: Chat['mine']['deliveredTo'] | null; readTo: number | null }>(
+      now: T,
+      before: T,
+    ): T => ({
+      ...now,
+      deliveredTo: later(now.deliveredTo, before.deliveredTo),
+      readTo: later(now.readTo, before.readTo),
+    });
+    return {
+      ...chat,
+      lastNumber: later(chat.lastNumber, known.lastNumber),
+      mine: marks(chat.mine, known.mine),
+      members: chat.members.map((one) => {
+        const before = known.members.find(({ person }) => person.id === one.person.id);
+        return before ? marks(one, before) : one;
+      }),
+    };
+  }
+
+  async keepChat(answer: Chat): Promise<Chat> {
+    const chat = this.notOlder(answer);
     this.chats.set(chat.id, chat);
     await this.store.putChat(chat);
     this.tell('chats');

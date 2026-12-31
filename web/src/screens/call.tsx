@@ -153,8 +153,12 @@ export function CallLayer({ children }: { children: ReactNode }) {
   useEffect(() => {
     // A closed page cannot wait for an answer.
     const gone = () => {
-      const id = now.current?.callId;
-      if (id) navigator.sendBeacon(`/api/calls/${id}/leave`, new Blob(['{}'], { type: 'application/json' }));
+      const call = now.current;
+      if (!call) return;
+      const words = new Blob(['{}'], { type: 'application/json' });
+      if (call.callId) navigator.sendBeacon(`/api/calls/${call.callId}/leave`, words);
+      put(undefined);
+      call.talk?.close();
     };
     window.addEventListener('pagehide', gone);
     return () => {

@@ -1,3 +1,4 @@
+import type { Chat } from '../src/engine/types.ts';
 import { wordsOf } from '../src/engine/words.ts';
 import { database, Device, eventually, pair, person, until } from './people.ts';
 
@@ -54,6 +55,20 @@ test('P5-04 my devices agree: what I send, read, pin and mute on one shows on th
   await b.engine.arrange(chat, { isPinned: true });
   await until(() => laptop.engine.chats.get(chat)!.mine.pinnedAt, 'pinned on both');
   await until(() => a.engine.chats.get(chat)!.members.some(({ readTo }) => readTo === 4), 'the read mark');
+});
+
+test('P5-13 an answer that is older than the news takes no read mark back', async () => {
+  const [a, b, chat] = await pair('late_a', 'late_b');
+  await a.says(chat, 'hi');
+  await eventually(() => b.reads(chat), ['hi']);
+  // Asked before the message was read, and answered after the news of it.
+  const old = await a.api.get<Chat>(`/chats/${chat}`);
+  await b.engine.markRead(chat);
+  const read = () =>
+    a.engine.chats.get(chat)!.members.some(({ person, readTo }) => person.id === b.engine.account.id && readTo === 1);
+  await until(read, 'the read mark');
+  await a.engine.keepChat(old);
+  expect(read()).toBe(true);
 });
 
 test('P5-05 in a storm of cuts and lost answers, every device ends with the same messages in the same order', async () => {

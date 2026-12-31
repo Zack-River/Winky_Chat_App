@@ -90,6 +90,7 @@ Each step has its cases written first. The next step begins only when every case
 - P5-10 Search works on the device, and forgives hamzas, marks and half-typed words
 - P5-11 A sudden stop never leaves a hole: what is noted as held is stored
 - P5-12 A new device of somebody without a chat starts empty and ready
+- P5-13 An answer that is older than the news takes no read mark back
 
 ## Step 6: groups
 
@@ -178,3 +179,4 @@ Each step has its cases written first. The next step begins only when every case
 - P8-20 During a call I can read and write, and come back to it
 - P8-21 A missed call shows in the chat, and one press calls back
 - P8-22 Every call screen fits and can be read
+- P8-23 Hanging up ends a call of two, even when the news of it was faster

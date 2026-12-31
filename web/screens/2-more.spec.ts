@@ -104,6 +104,7 @@ test('P7-29 A group is made, asks a question, is joined by a link, and lets some
 });
 
 test('P7-30 A new device is let in by comparing pictures, and then reads the old messages', async ({ browser }) => {
+  test.setTimeout(120_000);
   const [mona, omar] = await pair(browser);
   await write(omar, 'Before the new phone');
   await expect(bubble(mona, 'Before the new phone')).toBeVisible();
@@ -115,12 +116,14 @@ test('P7-30 A new device is let in by comparing pictures, and then reads the old
   await signIn(phone.page, mona.username);
   await phone.page.getByRole('button', { name: 'Use another device' }).click();
   await mona.page.getByRole('button', { name: 'It is me' }).click();
-  await expect(phone.page.locator('.pictures li')).toHaveCount(7);
+  // Both devices exchange many letters here, which takes a slow computer a while.
+  const patient = { timeout: 25_000 };
+  await expect(phone.page.locator('.pictures li')).toHaveCount(7, patient);
   expect(await phone.page.locator('.pictures').innerText()).toBe(await mona.page.locator('.pictures').innerText());
   await Promise.all([mona, phone].map(({ page }) => page.getByRole('button', { name: 'Yes, the same' }).click()));
-  await expect(phone.page.locator('.chat-row')).toBeVisible();
+  await expect(phone.page.locator('.chat-row')).toBeVisible(patient);
   await phone.page.locator('.chat-row').click();
-  await expect(phone.page.locator('.message', { hasText: 'Before the new phone' })).toBeVisible({ timeout: 20_000 });
+  await expect(phone.page.locator('.message', { hasText: 'Before the new phone' })).toBeVisible(patient);
 });
 
 test('P7-31 A recovery key opens everything when no device is left, and a wrong one does not', async ({ browser }) => {

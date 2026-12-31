@@ -232,6 +232,22 @@ test('P8-09 whoever is taken out of the group, or signed out, is out of the call
   await expect.poll(now).toEqual([a.id]);
 });
 
+test('P8-23 hanging up ends a call of two, even when the news of it was faster', async () => {
+  const { a, b, chatId } = await pair('fast');
+  const { id } = await ring(a, chatId);
+  await join(b, id);
+  await age(id);
+  // The call server saw them go, and said so before their own word came.
+  const room = server.rooms.get(id)!;
+  room.delete([...room].find((one) => one.startsWith(`${b.id}:`))!);
+  const { body, headers } = await server.news(id);
+  await world.browser().send('POST', '/calls/news', body, headers);
+  expect((await running(a, id)).people.length).toBe(1);
+  await b.browser.post(`/calls/${id}/leave`);
+  expect(await running(a, id)).toBeUndefined();
+  expect((await lastOf(a, chatId)).details.end).toBe('FINISHED');
+});
+
 test('P8-10 a device that disappears leaves the call, and only the real call server can say so', async () => {
   const { a, b, chatId } = await pair('gone');
   // The place opens before the call is stored. News about it must not close it again.

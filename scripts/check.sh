@@ -23,7 +23,7 @@ wait $tests; code=$?; took api-tests; [ $code = 0 ] || { failed=1; grep -E 'FAIL
 wait $web; code=$?; took web-style; [ $code = 0 ] || { failed=1; grep -v 'npm notice\|Container' "$out/web" | tail -40; }
 wait $devices; code=$?; took devices; [ $code = 0 ] || { failed=1; grep -E 'FAIL|Error|❯ (src|test)|Expected|Received|^ +[-+] ' "$out/devices" | cut -c1-300 | head -${LINES_SHOWN:-70}; }
 if [ -f web/playwright.config.ts ]; then
-  sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; cut -c1-300 "$out/screens" | tail -${LINES_SHOWN:-70}; }
+  sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; grep -vE '^ *$|^\[|npm notice|attachment #|────|test-results|Container' "$out/screens" | cut -c1-300 | tail -${LINES_SHOWN:-150}; }
   more="web/results.json"
 fi
 node scripts/step.mjs "$1" "$out/api.json" "$out/devices.json" $more || failed=1
