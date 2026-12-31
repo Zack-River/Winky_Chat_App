@@ -9,7 +9,6 @@
   --mine-ink: #ffffff;
   --edge: #231f33;
   --read: #ff7e6b;
-  --read: #ff7e6b;
   --coral: #ff7e6b;
   --dark: #231f33;
   --good: #1f7a49;
@@ -35,7 +34,6 @@
   --mine-ink: #231f33;
   --edge: #6b6485;
   --read: #ffffff;
-  --read: #ffffff;
   --good: #7ed3a2;
   --bad: #ff9c8f;
   --focus: #b9aaff;
@@ -52,7 +50,6 @@
     --mine: #ff7e6b;
     --mine-ink: #231f33;
     --edge: #6b6485;
-    --read: #ffffff;
     --read: #ffffff;
     --good: #7ed3a2;
     --bad: #ff9c8f;
@@ -126,6 +123,9 @@ summary {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+:is(h1, main):focus {
+  outline: 0;
 }
 .sr {
   position: absolute;
@@ -246,6 +246,9 @@ summary {
   font-size: 15px;
   border-radius: 14px;
 }
+.button.bad {
+  color: var(--bad);
+}
 .button.square {
   width: 48px;
   padding: 0;
@@ -343,6 +346,27 @@ textarea {
   border-radius: 16px;
   background: var(--card);
 }
+input,
+select {
+  line-height: 28px;
+}
+select {
+  appearance: none;
+  padding-inline-end: 38px;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  background-position:
+    right 22px center,
+    right 16px center;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  cursor: pointer;
+}
+[dir='rtl'] select {
+  background-position:
+    left 16px center,
+    left 22px center;
+}
 .field input:focus,
 textarea:focus {
   border-color: var(--focus);
@@ -354,9 +378,20 @@ textarea:focus {
 .field > span:empty {
   display: none;
 }
+/* The words in an empty field are in the language of the page, also where a username is typed. */
+[dir='rtl'] input:placeholder-shown {
+  direction: rtl;
+}
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+input::placeholder {
+  padding-block: 5px;
+}
 ::placeholder {
   color: var(--soft);
   opacity: 1;
+  white-space: nowrap;
 }
 form {
   display: flex;
@@ -416,10 +451,35 @@ input[role='switch']:checked::after {
   background: var(--dark);
 }
 input[type='checkbox']:not([role]) {
-  width: 24px;
-  height: 24px;
-  accent-color: var(--coral);
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  background: var(--card);
+  cursor: pointer;
   flex: none;
+}
+input[type='checkbox']:not([role]):checked {
+  background: var(--coral);
+  border-color: var(--dark);
+}
+input[type='checkbox']:not([role]):checked::after {
+  content: '';
+  width: 7px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid var(--dark);
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+}
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
 }
 .card {
   background: var(--card);
@@ -758,6 +818,38 @@ nav [aria-current] span {
   }
 }
 
+/* A phone on its side has little height, so the bars give some back. */
+@media (max-height: 480px) {
+  .top {
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding-block: calc(4px + env(safe-area-inset-top)) 4px;
+  }
+  .top h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  nav {
+    padding-block: 2px env(safe-area-inset-bottom);
+  }
+  nav a {
+    min-height: 44px;
+    gap: 0;
+  }
+  nav span {
+    padding-block: 1px;
+  }
+  .chat-head {
+    padding-block: calc(2px + env(safe-area-inset-top)) 2px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 480px) {
+  nav a {
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
 /* ---- Lists */
 .searching {
   position: relative;
@@ -792,6 +884,17 @@ nav [aria-current] span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Room for the dots under Arabic letters, without making the line higher. */
+.chat-row b,
+.found b,
+.person b,
+.preview,
+.who small,
+.call > header h2,
+.call-bar b {
+  padding-block: 3px;
+  margin-block: -3px;
 }
 .chat-row small,
 .found small {
@@ -841,7 +944,7 @@ nav [aria-current] span {
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  margin-bottom: 6px;
+  margin: 0 4px 6px;
   border-radius: 18px;
   background: #fff0d6;
   color: var(--dark);
@@ -945,7 +1048,9 @@ summary {
 }
 .who h1 {
   font-size: 17px;
-  line-height: 22px;
+  /* Lower lines cut the dots under an Arabic letter. */
+  line-height: 28px;
+  margin-block: -2px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -957,6 +1062,19 @@ summary {
   gap: 4px;
   overflow: hidden;
   white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .top {
+    padding-inline: 14px;
+  }
+  .top h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  /* The name matters more than the picture. */
+  .who .avatar {
+    display: none;
+  }
 }
 .offline {
   display: flex;
@@ -1147,7 +1265,7 @@ summary {
   background: var(--chip);
   color: var(--ink);
   font-size: 14px;
-  line-height: 19px;
+  line-height: 22px;
   text-align: start;
   cursor: pointer;
   display: flex;
@@ -1655,7 +1773,7 @@ dialog textarea {
   border-radius: 12px;
   background: rgb(23 20 31 / 0.8);
   font-size: 14px;
-  line-height: 20px;
+  line-height: 24px;
 }
 .tag > span:last-child {
   overflow: hidden;
@@ -1670,7 +1788,20 @@ dialog textarea {
 .seats[data-screen='true'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.seats li.shared {
+/* Whoever is alone in the last row takes all of it. */
+.seats:is([data-count='3'], [data-count='5'])[data-screen='false'] li:last-child {
+  grid-column: 1 / -1;
+}
+.seats[data-screen='true'] {
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+.seats[data-screen='true'][data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.seats[data-screen='true'] li {
+  min-height: 116px;
+}
+.seats[data-screen='true'] li.shared {
   grid-column: 1 / -1;
   min-height: 46dvh;
 }
@@ -1678,8 +1809,14 @@ dialog textarea {
   .seats[data-count='2'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .seats:is([data-count='5'], [data-count='6'], [data-count='7']) {
+  .seats:is([data-count='3'], [data-count='5'], [data-count='6'], [data-count='7']) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .seats[data-count][data-screen='false'] li:last-child {
+    grid-column: auto;
+  }
+  .seats[data-screen='true'][data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .call > footer {

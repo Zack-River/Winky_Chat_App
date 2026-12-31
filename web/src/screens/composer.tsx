@@ -53,8 +53,14 @@ export function Composer({
   useLayoutEffect(() => {
     const field = box.current!;
     if (!field) return;
-    field.style.height = 'auto';
-    field.style.height = `${Math.min(field.scrollHeight + 4, 160)}px`;
+    const fit = () => {
+      field.style.height = 'auto';
+      field.style.height = `${Math.min(field.scrollHeight + 4, 160)}px`;
+    };
+    fit();
+    // The same words need fewer lines once the phone is turned.
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
   }, [text, recorder]);
 
   const write = (next: string) => {

@@ -283,6 +283,8 @@ for (const kind of kinds) {
       boxes.slice(n + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
     );
     expect(over).toEqual([]);
+    // On all but the smallest phone, every seat is in sight without scrolling.
+    if (kind.size !== 'small') await expect(page.locator('.seats li').last()).toBeInViewport({ ratio: 1 });
     await fits(page, `${name}-25-three-and-screen`);
     await page.locator('.call header .icon-button').click();
     await expect(page.locator('.call-bar')).toBeVisible();

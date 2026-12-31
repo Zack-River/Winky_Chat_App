@@ -13,9 +13,17 @@ import { Button, Logo, Messages } from './ui.tsx';
 type State = 'opening' | 'welcome' | 'other_tab' | 'failed' | Engine;
 
 export type Look = 'system' | 'light' | 'dark';
+const night = matchMedia('(prefers-color-scheme: dark)');
+/** The bar of the phone or the installed app has the colour of the page. */
+const paintBar = () => {
+  const colour = getLook() === 'dark' || (getLook() === 'system' && night.matches) ? '#17141F' : '#F6F5FA';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
+};
+night.addEventListener('change', paintBar);
 export const setLook = (look: Look) => {
   localStorage.setItem('look', look);
   document.documentElement.dataset.look = look;
+  paintBar();
 };
 export const getLook = () => (localStorage.getItem('look') ?? 'system') as Look;
 setLook(getLook());

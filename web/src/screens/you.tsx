@@ -541,7 +541,7 @@ function DeleteAccount() {
   });
   return (
     <>
-      <Button kind="quiet" onClick={() => setOpen(true)}>
+      <Button kind="quiet" className="bad" onClick={() => setOpen(true)}>
         {say('deleteAccount')}
       </Button>
       {isOpen && (

@@ -31,6 +31,32 @@ export async function fits(page: Page, where: string) {
       )
         wrong.push(`"${one.textContent?.slice(0, 40)}" is cut`);
     }
+    // The dots under an Arabic letter must not fall outside a box that hides what sticks out.
+    const pen = document.createElement('canvas').getContext('2d')!;
+    for (const one of document.querySelectorAll<HTMLElement>(
+      'h1, h2, b, .preview, .who small, .tag span, .quote span, input',
+    )) {
+      const text = one instanceof HTMLInputElement ? one.value || one.placeholder : one.textContent?.trim();
+      const { font, lineHeight, overflowY, paddingBottom } = getComputedStyle(one);
+      const isField = one instanceof HTMLInputElement;
+      if (!text || !isShown(one) || (!isField && overflowY === 'visible')) continue;
+      pen.font = font;
+      const {
+        fontBoundingBoxAscent: up,
+        fontBoundingBoxDescent: down,
+        actualBoundingBoxDescent: ink,
+      } = pen.measureText(text);
+      // A browser gives the words of an empty field no more height than their letters, whatever the field says.
+      const isEmpty = isField && !one.value;
+      const line = isEmpty ? up + down : parseFloat(lineHeight);
+      const cut =
+        (line - up - down) / 2 +
+        up +
+        ink -
+        line -
+        parseFloat(isEmpty ? getComputedStyle(one, '::placeholder').paddingBottom : isField ? '0' : paddingBottom);
+      if (cut > 0.5) wrong.push(`"${text.slice(0, 30)}" loses ${cut.toFixed(1)}px at its foot`);
+    }
     return wrong;
   });
   expect(found, where).toEqual([]);

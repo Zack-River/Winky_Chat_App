@@ -33,9 +33,9 @@ This is a personal project. The people in the pictures are invented, and there i
 
 ## Tests
 
-245 automated tests cover 182 planned cases, and all pass. GitHub runs the same check on every push.
+253 automated tests cover 188 planned cases, and all pass. GitHub runs the same check on every push.
 
-[docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
+[docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, in both languages, light and dark, from a 280-pixel folded phone to a 2560-pixel screen, upright and on their side, with an accessibility check on each. One test uses a chat with only the keyboard.
 
 ## Run it
 
@@ -53,7 +53,7 @@ To run every check:
 ```sh
 export COMPOSE_FILE=compose.yaml:compose.test.yaml
 docker compose run --rm --no-deps web npm ci
-sh scripts/check.sh 9
+sh scripts/check.sh 10
 ```
 
 ## Built with

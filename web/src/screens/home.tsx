@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type Key, refusal, useSay } from '../app/language.ts';
 import { go, useRoute } from '../app/route.ts';
 import { useNotifications } from '../app/push.ts';
 import { useEngine, useNews } from '../app/state.ts';
-import { Button, Dialog, Icon, type IconName, Link, useToast } from '../app/ui.tsx';
+import { Button, Dialog, Icon, type IconName, Link, Logo, useToast } from '../app/ui.tsx';
 import type { Refusal } from '../engine/api.ts';
 import { Asked } from './approve.tsx';
 import { ChatScreen } from './chat.tsx';
@@ -23,6 +23,7 @@ export function Home() {
     (chat) => !isMuted(chat.mine.mutedUntil) && engine.unread(chat),
   ).length;
   useEffect(() => void (document.title = unread ? `(${unread}) Winky` : 'Winky'), [unread]);
+  useFocus(`${part}/${chatId}/${more ?? ''}`, chatId);
   const side =
     part === 'people' ? (
       <People />
@@ -38,7 +39,7 @@ export function Home() {
   return (
     <div className="home" data-view={chatId ? (more ? 'info' : 'chat') : 'list'}>
       <a href="#main" className="skip">
-        {say('chats')}
+        {say('skip')}
       </a>
       <aside className="side">
         {side}
@@ -46,14 +47,38 @@ export function Home() {
           part={['people', 'new-group'].includes(part) ? 'people' : ['you', 'starred'].includes(part) ? 'you' : 'chats'}
         />
       </aside>
-      <main id="main" className="middle">
-        {chatId ? <ChatScreen key={chatId} chatId={chatId} /> : <p className="empty">{say('pickChat')}</p>}
+      <main id="main" className="middle" tabIndex={-1}>
+        {chatId ? (
+          <ChatScreen key={chatId} chatId={chatId} />
+        ) : (
+          <p className="empty">
+            <Logo size={72} />
+            {say('pickChat')}
+          </p>
+        )}
       </main>
       {chatId > 0 && more && <Info chatId={chatId} />}
       <Asked />
       <Opened />
     </div>
   );
+}
+
+/** On a phone the pressed link goes away with its screen. Whoever uses a keyboard or a screen reader goes on from the new one. */
+function useFocus(place: string, chatId: number) {
+  const before = useRef({ place, chatId });
+  useEffect(() => {
+    const last = before.current;
+    before.current = { place, chatId };
+    const { activeElement } = document;
+    if (last.place === place || (activeElement !== document.body && activeElement?.checkVisibility())) return;
+    const row = last.chatId && !chatId && document.querySelector<HTMLElement>(`.side a[href="/chat/${last.chatId}"]`);
+    const title = [...document.querySelectorAll<HTMLElement>('.info h1, .middle h1, .side h1')].find((one) =>
+      one.checkVisibility(),
+    );
+    title?.setAttribute('tabindex', '-1');
+    (row || title)?.focus();
+  }, [place, chatId]);
 }
 
 export const isMuted = (until: string | null) => !!until && Date.parse(until) > Date.now();

@@ -211,3 +211,12 @@ Each step has its cases written first. The next step begins only when every case
 - P9-26 A promise is made, moved, kept and taken back, and both sides see it, on a computer and a phone
 - P9-27 The chat list counts every promise, says which is late, and leads to its message
 - P9-28 The screens of promises fit and can be read
+
+## Step 10: design, Arabic, and every screen size
+
+- P10-01 Every screen fits every size, from a folded phone to a wide desk screen, upright and on its side
+- P10-02 A chat on a phone on its side still shows its messages and its writing line
+- P10-03 Everything in a chat works with only a keyboard, on a computer and a phone
+- P10-04 The app can be installed, and its bar has the colour of the look
+- P10-05 Every text is there in Arabic, with the same blanks to fill
+- P10-06 What the chat says about someone in Arabic fits a woman and a man
