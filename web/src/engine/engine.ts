@@ -612,10 +612,18 @@ export class Engine {
   }
 
   /** Other words or another time. A time that is over means now. */
-  async changeLater({ id, chatId, clientId }: Later, content: Content, sendAt: string): Promise<void> {
+  changeLater = (row: Later, content: Content, sendAt: string): Promise<void> => this.putLater(row, content, sendAt);
+
+  /** With `instead`, only while that is still what waits. So locking again never undoes a change of another device. */
+  private async putLater(
+    { id, chatId, clientId }: Later,
+    content: Content,
+    sendAt: string,
+    instead?: string,
+  ): Promise<void> {
     const inside = { clientId, kind: 'MESSAGE', replyTo: null, content };
     await this.locked(chatId, messageType, inside, (body, keyRound) =>
-      this.api.put(`/me/later/${id}`, { keyRound, body, sendAt }),
+      this.api.put(`/me/later/${id}`, { keyRound, body, sendAt, instead }),
     );
     await this.readLater();
   }
@@ -645,7 +653,7 @@ export class Engine {
       const old = waiting.filter(({ chatId, keyRound }) => (this.chats.get(chatId)?.keyRound ?? keyRound) !== keyRound);
       for (const row of old) {
         // Refused, for example because I may not write there now. At its time the server says so.
-        await this.changeLater(row, row.content!, row.sendAt).catch(() => undefined);
+        await this.putLater(row, row.content!, row.sendAt, row.body.ciphertext).catch(() => undefined);
       }
     });
     this.lockingAgain = next.catch(() => undefined);

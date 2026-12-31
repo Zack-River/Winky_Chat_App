@@ -222,3 +222,18 @@ test('P9-08 a message sent later does not mark as read what its writer has not s
   await round();
   expect(await chatOf(a.browser, chatId)).toMatchObject({ lastNumber: 3, mine: { readTo: 3 } });
 });
+
+test('P10-08 locking a waiting message again never puts old words over new ones', async () => {
+  const { a, chatId } = await pair('over');
+  const { body } = await later(a.browser, chatId);
+  const input = { keyRound: (await chatOf(a.browser, chatId)).keyRound, sendAt: soon(7_200_000) };
+  const change = (more: object) => a.browser.put(`/me/later/${body.id}`, { ...input, body: locked(), ...more });
+  const again = await change({ instead: body.body.ciphertext });
+  expect(again.status).toBe(200);
+  // Somebody's own change always counts. What another device then locks again from before it does not.
+  const mine = await change({});
+  expect(mine.status).toBe(200);
+  const late = await change({ instead: again.body.body.ciphertext });
+  expect([late.status, late.body.code]).toEqual([409, 'changed_meanwhile']);
+  expect(await waiting(a.browser)).toMatchObject([{ id: body.id, body: mine.body.body }]);
+});

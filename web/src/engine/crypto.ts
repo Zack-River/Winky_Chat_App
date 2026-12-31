@@ -360,9 +360,11 @@ export class Crypto {
   private readonly approvals = new Map<string, Approval>();
 
   private approval(request: VerificationRequest): Approval {
-    const send = (letters: unknown[]) =>
+    // Letters are written and sent in one turn. Between the two, a letter that just came could make the library
+    // send its "done" first, and the other device passes over a "done" that comes before the proof.
+    const send = (write: () => unknown[] | Promise<unknown[]>) =>
       this.alone(async () => {
-        for (const letter of letters) if (letter) await this.deliver(letter as Request);
+        for (const letter of await write()) if (letter) await this.deliver(letter as Request);
       });
     const done = async () => {
       await this.alone(async () => {
@@ -507,7 +509,7 @@ export class Approval {
 
   constructor(
     private readonly request: VerificationRequest,
-    private readonly send: (letters: unknown[]) => Promise<void>,
+    private readonly send: (write: () => unknown[] | Promise<unknown[]>) => Promise<void>,
     private readonly done: () => Promise<void>,
   ) {
     request.registerChangesCallback(async () => this.step());
@@ -531,16 +533,16 @@ export class Approval {
 
   /** On the approved device: yes, I am adding a device. */
   async accept(): Promise<void> {
-    await this.send([this.request.acceptWithMethods([VerificationMethod.SasV1])]);
+    await this.send(() => [this.request.acceptWithMethods([VerificationMethod.SasV1])]);
   }
 
   /** The pictures are the same on both. */
   async confirm(): Promise<void> {
-    if (this.sas) await this.send(await this.sas.confirm());
+    await this.send(async () => (this.sas ? this.sas.confirm() : []));
     this.step();
   }
 
-  stop = () => this.send([this.request.cancel()]);
+  stop = () => this.send(() => [this.request.cancel()]);
 
   private step(): void {
     // The library calls this while it works, so the next move waits until it has finished.
@@ -553,14 +555,15 @@ export class Approval {
       if (running) {
         this.sas = running;
         running.registerChangesCallback(async () => this.step());
-        if (!running.weStarted()) await this.send([running.accept()]);
+        if (!running.weStarted()) await this.send(() => [running.accept()]);
       } else if (this.request.isReady() && this.isMine) {
-        const started = await this.request.startSas();
-        if (started) {
+        await this.send(async () => {
+          const started = this.sas ? undefined : await this.request.startSas();
+          if (!started) return [];
           this.sas = started[0];
           this.sas.registerChangesCallback(async () => this.step());
-          await this.send([started[1]]);
-        }
+          return [started[1]];
+        });
       }
     }
     if (this.state === 'done' && !this.isTold) {

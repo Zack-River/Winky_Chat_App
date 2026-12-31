@@ -87,10 +87,15 @@ export class LaterService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /** Other words, another time, or the same message locked again. A time that is over means now. */
-  async change(me: Actor, id: number, input: Written) {
+  async change(me: Actor, id: number, { instead, ...input }: Written & { instead?: string }) {
     const row = await this.mine(me, id, async (tx, place) => {
       await this.messages.mayWrite(tx, place, me.id);
       this.messages.mustKnowRound(place, input.keyRound);
+      // Another device of mine changed the words or the time just now. What is only locked again must not undo that.
+      if (instead) {
+        const { bodyLocked } = await tx.scheduledMessage.findUniqueOrThrow({ where: { id } });
+        if ((JSON.parse(bodyLocked) as Locked).ciphertext !== instead) throw new Problem('changed_meanwhile', 409);
+      }
       return tx.scheduledMessage.update({ where: { id }, data: { ...this.stored(me, input), failedReason: null } });
     });
     this.tell(me.id, me.deviceId);

@@ -92,3 +92,25 @@ test('P9-03 my other device sees what waits, changes it and takes it back', asyn
   expect(waits(a)).toEqual([['First', null]]);
   expect(await b.reads(chat)).toEqual([]);
 });
+
+test('P10-08 locking a waiting message again never puts old words over new ones', async () => {
+  const [a, b, chat] = await pair('over_a', 'over_b');
+  const second = await new Device().signIn(a.engine.account.username);
+  await second.engine.crypto.recover(await a.engine.crypto.makeRecoveryKey());
+  await until(() => second.engine.standing === 'ready');
+  await plan(a, chat, 'At five', 3_600_000);
+  await until(() => second.engine.later.length === 1);
+  // The first device is just locking the message again when I change it on the second one.
+  let isChanged = false;
+  a.before = async (url, { method }) => {
+    if (method !== 'PUT' || !url.includes('/me/later/') || isChanged) return;
+    isChanged = true;
+    await second.engine.changeLater(second.engine.later[0], { text: 'At six' }, soon(7_200_000));
+  };
+  const third = await new Device().signIn(b.engine.account.username);
+  await third.engine.crypto.recover(await b.engine.crypto.makeRecoveryKey());
+  await until(() => isChanged, 'the lock');
+  await until(() => a.engine.later[0]?.content?.text === 'At six', 'the new words on the first device');
+  await second.engine.readLater();
+  expect(waits(second)).toEqual([['At six', null]]);
+});

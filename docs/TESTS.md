@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-253 tests, 0 failed. Checked up to step 10.
+256 tests, 0 failed. Checked up to step 10.
 
 ## Step 1
 
@@ -241,3 +241,5 @@ Written by `scripts/step.mjs`. Do not edit.
 | P10-04 | The app can be installed, and its bar has the colour of the look | 1 | Passed |
 | P10-05 | Every text is there in Arabic, with the same blanks to fill | 1 | Passed |
 | P10-06 | What the chat says about someone in Arabic fits a woman and a man | 1 | Passed |
+| P10-07 | A new device is let in, and reads the old messages, when both say yes in the same moment | 1 | Passed |
+| P10-08 | Locking a waiting message again never puts old words over new ones | 2 | Passed |

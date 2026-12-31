@@ -220,3 +220,5 @@ Each step has its cases written first. The next step begins only when every case
 - P10-04 The app can be installed, and its bar has the colour of the look
 - P10-05 Every text is there in Arabic, with the same blanks to fill
 - P10-06 What the chat says about someone in Arabic fits a woman and a man
+- P10-07 A new device is let in, and reads the old messages, when both say yes in the same moment
+- P10-08 Locking a waiting message again never puts old words over new ones

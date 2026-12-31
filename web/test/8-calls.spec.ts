@@ -48,6 +48,8 @@ test('P8-14 after someone is taken out, the others get a new key that this perso
 
   await a.engine.removeMember(chat.id, c.engine.account.id);
   await until(() => [a, b].every((one) => running(one, chat.id)?.key.number === 2));
+  // One of the two made the new key, and it reaches the other a moment later.
+  await until(() => keyOf(a, chat.id), 'the new key');
   const after = await keyOf(a, chat.id);
   expect(after).not.toBe(before);
   await eventually(() => keyOf(b, chat.id), after);

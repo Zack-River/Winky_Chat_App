@@ -87,6 +87,20 @@ async function withPush(one: Person) {
 
 /** Gives the app's own service worker a push message, as the browser would. */
 async function deliver(page: Page, note: object) {
+  // Asking for the notifications while one is being shown can make this browser lose it, so this waits for the end.
+  const [worker] = page.context().serviceWorkers();
+  const before = await worker.evaluate(() => {
+    const scope = globalThis as any;
+    if (!scope.pushes) {
+      scope.pushes = [];
+      const { waitUntil } = scope.ExtendableEvent.prototype;
+      scope.ExtendableEvent.prototype.waitUntil = function (work: Promise<unknown>) {
+        if (this.type === 'push') scope.pushes.push(work);
+        return waitUntil.call(this, work);
+      };
+    }
+    return scope.pushes.length;
+  });
   const cdp = await page.context().newCDPSession(page);
   const id = new Promise<string>((resolve) =>
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
@@ -99,6 +113,8 @@ async function deliver(page: Page, note: object) {
     registrationId: await id,
     data: JSON.stringify(note),
   });
+  await expect.poll(() => worker.evaluate(() => (globalThis as any).pushes.length)).toBe(before + 1);
+  await worker.evaluate((at) => (globalThis as any).pushes[at], before);
   await cdp.detach();
 }
 /** What the browser shows. Asked from the service worker, because it is there while Winky is closed too. */

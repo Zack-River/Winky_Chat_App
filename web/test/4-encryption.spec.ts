@@ -12,20 +12,21 @@ test('P4-01 both people read each other, and the server holds nothing readable',
 
   const db = await database();
   const { rows: tables } = await db.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`);
+  const readable = [
+    'pomegranate',
+    'النخلة',
+    Buffer.from('pomegranate').toString('hex'),
+    Buffer.from('pomegranate').toString('base64').slice(0, 12),
+  ];
   let seen = 0;
   for (const { tablename } of tables) {
-    const { rows } = await db.query(`SELECT t::text AS row FROM "${tablename}" t`);
-    for (const { row } of rows) {
-      seen++;
-      for (const word of [
-        'pomegranate',
-        'النخلة',
-        Buffer.from('pomegranate').toString('hex'),
-        Buffer.from('pomegranate').toString('base64').slice(0, 12),
-      ]) {
-        expect(row).not.toContain(word);
-      }
-    }
+    // The database looks through every row itself: there are too many to carry here.
+    const { rows } = await db.query(
+      `SELECT count(*)::int AS n, count(*) FILTER (WHERE t::text ~ $1)::int AS found FROM "${tablename}" t`,
+      [readable.join('|')],
+    );
+    seen += rows[0].n;
+    expect([tablename, rows[0].found]).toEqual([tablename, 0]);
   }
   expect(seen).toBeGreaterThan(10);
 });

@@ -7,6 +7,8 @@ import { LaterService } from './later.service.js';
 import { Locked } from './locked.js';
 
 const Written = z.object({ keyRound: id, body: Locked, sendAt: z.coerce.date() });
+/** `instead` is the ciphertext this one replaces. A device that only locks again names it. */
+const Changed = Written.extend({ instead: Locked.shape.ciphertext.optional() });
 const NewLater = Written.extend({ clientId: z.uuid() });
 
 @Section('Messages sent later')
@@ -29,7 +31,7 @@ export class LaterController {
 
   @Member('Changes the words or the time, or locks the message again')
   @Put('me/later/:id')
-  change(@Id() laterId: number, @Input(Written) input: z.infer<typeof Written>, @Me() me: Actor) {
+  change(@Id() laterId: number, @Input(Changed) input: z.infer<typeof Changed>, @Me() me: Actor) {
     return this.later.change(me, laterId, input);
   }
 

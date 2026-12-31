@@ -68,7 +68,8 @@ test('P9-27 The chat list counts every promise, says which is late, and leads to
   await write(mona, 'Water the plants');
   await promise(omar, 'Water the plants');
   for (let n = 1; n <= 30; n += 1) await write(mona, `Line ${n}`);
-  await expect(bubble(omar, 'Line 30')).toBeVisible();
+  // Thirty messages are locked, sent and opened one after another.
+  await expect(bubble(omar, 'Line 30')).toBeVisible({ timeout: 30_000 });
   const line = omar.page.locator('.side .promises');
   await expect(line).toHaveText('Promises: 1');
   await line.click();
