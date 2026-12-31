@@ -14,12 +14,13 @@ export async function createApp(module: Type = AppModule, logger?: LogLevel[]): 
     bodyLimit: 512 * 1024,
     genReqId: () => randomUUID(),
   });
+  const server = adapter.getInstance();
   // Files pass through to the disk as they arrive.
-  adapter
-    .getInstance()
-    .addContentTypeParser('application/octet-stream', { bodyLimit: 101 * 1024 * 1024 }, (_request, body, done) =>
-      done(null, body),
-    );
+  const large = { bodyLimit: 101 * 1024 * 1024 };
+  server.addContentTypeParser('application/octet-stream', large, (_request, body, done) => done(null, body));
+  // The call server signs its news as they were written, so they are read as text.
+  const asText = { parseAs: 'string' as const, bodyLimit: 256 * 1024 };
+  server.addContentTypeParser('application/webhook+json', asText, (_request, body, done) => done(null, body));
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, { abortOnError: false, logger });
 
   app.setGlobalPrefix('api');
@@ -30,7 +31,7 @@ export async function createApp(module: Type = AppModule, logger?: LogLevel[]): 
     },
   });
   // Answers hold private data, so nothing on the way may keep a copy.
-  adapter.getInstance().addHook('onRequest', async (_request, reply) => {
+  server.addHook('onRequest', async (_request, reply) => {
     reply.header('cache-control', 'no-store');
   });
 

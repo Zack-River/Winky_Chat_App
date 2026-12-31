@@ -17,6 +17,7 @@
     "@fontsource-variable/rubik": "^6.0.1",
     "@matrix-org/matrix-sdk-crypto-wasm": "^19.3.1",
     "idb": "^8.0.4",
+    "livekit-client": "^2.26.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io-client": "^4.8.4",

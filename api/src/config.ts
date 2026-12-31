@@ -16,6 +16,10 @@ const Environment = z.object({
   MAIL_FROM: z.string().default('Winky <winky@localhost>'),
   FILES_PATH: z.string().default('/data/files'),
   RUN_JOBS: flag.default(true),
+  /** The server that carries sound and pictures. Without it everything else works, and calling says so. */
+  LIVEKIT_URL: z.url().optional(),
+  LIVEKIT_KEY: z.string().default('winky'),
+  LIVEKIT_SECRET: z.string().min(32).optional(),
 });
 
 /** Every setting the server reads from its environment, checked once at the start. */
@@ -33,4 +37,10 @@ export class AppConfig {
   readonly mailFrom = this.env.MAIL_FROM;
   readonly filesPath = this.env.FILES_PATH;
   readonly runJobs = this.env.RUN_JOBS;
+  readonly calls = this.env.LIVEKIT_URL &&
+    this.env.LIVEKIT_SECRET && {
+      url: this.env.LIVEKIT_URL,
+      key: this.env.LIVEKIT_KEY,
+      secret: this.env.LIVEKIT_SECRET,
+    };
 }

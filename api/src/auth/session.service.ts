@@ -16,8 +16,8 @@ const dayMs = 86_400_000;
  */
 @Injectable()
 export class SessionService {
-  /** Hears when devices are signed out, to close their connections too. */
-  onSignedOut: (deviceIds: number[]) => void = () => undefined;
+  /** Hear when devices are signed out, to close their connections and calls too. */
+  readonly onSignedOut: ((deviceIds: number[]) => unknown)[] = [];
   /** Hears when somebody's list of devices changed, inside the same transaction. */
   onDevicesChanged: (tx: Tx, userId: number) => Promise<unknown> = () => Promise.resolve();
 
@@ -83,6 +83,11 @@ export class SessionService {
       await this.onDevicesChanged(tx, userId);
     }
     return ids;
+  }
+
+  /** Call it when the change is stored. */
+  signedOut(deviceIds: number[]): void {
+    if (deviceIds.length) for (const hear of this.onSignedOut) hear(deviceIds);
   }
 
   forget(reply: FastifyReply): void {

@@ -54,9 +54,7 @@ export class LiveService implements OnApplicationBootstrap, OnApplicationShutdow
         }, next);
     });
     this.io.on('connection', (socket) => void this.welcome(socket));
-    this.sessions.onSignedOut = (ids) => {
-      if (ids.length) this.io.in(ids.map((id) => `device:${id}`)).disconnectSockets(true);
-    };
+    this.sessions.onSignedOut.push((ids) => this.io.in(ids.map((id) => `device:${id}`)).disconnectSockets(true));
   }
 
   /** What a device may say over the connection. */

@@ -12,7 +12,11 @@ export default defineConfig({
     baseURL: 'http://localhost:5273',
     screenshot: 'only-on-failure',
     actionTimeout: 10_000,
-    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream=fps=5'] },
   },
-  projects: [{ name: 'chromium' }],
+  projects: [
+    { name: 'chromium', testIgnore: '4-*' },
+    // Each call locks and draws several pictures at once, which is work for a whole computer.
+    { name: 'calls', testMatch: '4-*', workers: 2 },
+  ],
 });

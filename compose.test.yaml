@@ -8,6 +8,7 @@ services:
       DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky_devices
       REDIS_URL: redis://redis:6379/0
       PUBLIC_URL: http://localhost:5273
+      LIVEKIT_URL: http://web-test:7880
     ports: !reset []
     healthcheck: { interval: 1s, start_period: 60s }
 
@@ -21,10 +22,26 @@ services:
     extends: { file: compose.yaml, service: web }
     environment:
       API_URL: http://api-test:4000
+      LIVEKIT_URL: http://127.0.0.1:7880
       # Each test browser says which address it comes from, so the limits count it alone.
       TRUST_ADDRESS: "yes"
     ports: !reset []
     depends_on: !reset {}
+    healthcheck: { interval: 1s }
+
+  # In the network of web-test too, so the browser there reaches it as 127.0.0.1.
+  livekit-test:
+    extends: { file: compose.yaml, service: livekit }
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1, enable_loopback_candidate: true }
+        room: { auto_create: false }
+        keys: { winky: ${CALL_SECRET} }
+        webhook: { api_key: winky, urls: [http://api-test:4000/api/calls/news] }
+        logging: { level: warn }
+    network_mode: service:web-test
+    ports: !reset []
     healthcheck: { interval: 1s }
 
   # Shares the network of web-test: passkeys, locks and keys work only on https or localhost.

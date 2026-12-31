@@ -26,6 +26,9 @@ export const window = ({ fromNumber, clearedTo, toNumber }: Member) => ({
 
 @Injectable()
 export class ChatsService implements OnModuleInit {
+  /** Hear when a chat or its members changed, after it is stored. */
+  readonly onChanged: ((chatId: number) => Promise<unknown>)[] = [];
+
   constructor(
     private readonly database: DatabaseService,
     private readonly people: PeopleService,
@@ -205,6 +208,7 @@ export class ChatsService implements OnModuleInit {
       select: { userId: true },
     });
     this.live.toUsers([...members.map(({ userId }) => userId), ...alsoTell], 'chat', { chatId: id });
+    await Promise.allSettled(this.onChanged.map((hear) => hear(id)));
   }
 
   show(chat: FullChat, myId: number) {

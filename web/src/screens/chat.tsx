@@ -4,6 +4,7 @@ import { back } from '../app/route.ts';
 import { nameOf, useEngine, useFace, useNews, usePresence, useTyping } from '../app/state.ts';
 import { Avatar, Button, Dialog, Icon, IconButton, Link, useAsk } from '../app/ui.tsx';
 import type { Chat, Message, Outgoing } from '../engine/types.ts';
+import { CallButtons } from './call.tsx';
 import { gist } from './chats.tsx';
 import { Composer } from './composer.tsx';
 import { Offline } from './home.tsx';
@@ -64,6 +65,7 @@ function Head({ chat }: { chat: Chat }) {
           </small>
         </span>
       </Link>
+      <CallButtons chat={chat} />
       <Link to={`/chat/${chat.id}/info`} className="icon-button" label={say('info')}>
         <Icon name="more" />
       </Link>
@@ -245,6 +247,7 @@ function Messages({ chat, ...acts }: { chat: Chat } & Acts) {
             !isNewDay &&
             before?.senderId === message.senderId &&
             before.kind !== 'SYSTEM' &&
+            before.kind !== 'CALL' &&
             message.kind === 'MESSAGE';
           return (
             <Fragment key={message.clientId}>

@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io-client';
 import { type Api, Refusal } from './api.ts';
+import { Calls } from './calls.ts';
 import { type Approval, Crypto, type Standing } from './crypto.ts';
 import { type Held, Store } from './store.ts';
 import type {
@@ -41,6 +42,9 @@ export interface News {
   typing: { chatId: number; userId: number };
   presence: Presence;
   arrived: Message;
+  calls: undefined;
+  /** Keys came for these chats. */
+  keys: number[];
   signedOut: undefined;
 }
 
@@ -66,6 +70,7 @@ export class Engine {
   /** "chat:number" of the messages I starred. */
   stars = new Set<string>();
   outbox: Outgoing[] = [];
+  readonly calls = new Calls(this, () => this.tell('calls'));
   contacts: Contact[] = [];
   standing: Standing = 'ready';
   isConnected = false;
@@ -108,7 +113,10 @@ export class Engine {
     engine.contacts = (await store.note<Contact[]>('contacts')) ?? [];
     engine.stars = new Set(await store.note<string[]>('stars'));
     engine.standing = (await store.note<Standing>('standing')) ?? 'needs_approval';
-    crypto.onKeys = (ids) => void engine.openWaiting(ids).catch(() => undefined);
+    crypto.onKeys = (ids) => {
+      engine.tell('keys', ids);
+      void engine.openWaiting(ids).catch(() => undefined);
+    };
     crypto.onApproval = (approval) => engine.tell('approval', approval);
     crypto.onReady = () => void engine.setStanding('ready');
     return engine;
@@ -138,8 +146,10 @@ export class Engine {
     socket.on('message', (envelope: Envelope) => void this.arrive(envelope));
     socket.on('marks', (marks) => void this.applyMarks(marks));
     socket.on('chat', ({ chatId }: { chatId: number }) => void this.refreshChat(chatId).catch(() => undefined));
+    socket.on('call', () => void this.calls.look());
     socket.on('keys', ({ userId }: { userId: number }) => {
       this.crypto.peopleChanged([userId]);
+      if (this.calls.running.size) void this.calls.look();
       if (userId === this.account.id) void this.checkStanding().catch(() => undefined);
     });
     socket.on('mail', () => void this.takeMail());
@@ -152,6 +162,7 @@ export class Engine {
     this.isClosed = true;
     clearTimeout(this.retry);
     clearInterval(this.sweep);
+    this.calls.close();
     this.socket?.close();
     this.crypto.close();
     this.store.close();
@@ -206,6 +217,8 @@ export class Engine {
     this.account = account;
     this.tell('account');
     await this.setContacts(contacts);
+    // It rings before old messages are read.
+    void this.calls.look();
     for (let more = true; more;) {
       const have = Object.fromEntries([...this.held.values()].map(({ chatId, to, change }) => [chatId, [to, change]]));
       const answer = await this.api.post<{
@@ -578,7 +591,7 @@ export class Engine {
   }
 
   /** Locks something for a chat and sends it. When somebody's devices changed since, it looks again and repeats. */
-  private async locked<T>(
+  async locked<T>(
     chatId: number,
     type: string,
     content: object | null,

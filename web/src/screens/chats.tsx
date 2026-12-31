@@ -7,6 +7,7 @@ import type { Engine } from '../engine/engine.ts';
 import type { Chat, Message } from '../engine/types.ts';
 import { wordsOf } from '../engine/words.ts';
 import { isMuted, Offline } from './home.tsx';
+import { lengthOf } from './message.tsx';
 
 const newest = (one: Chat, two: Chat) =>
   Number(!!two.mine.pinnedAt) - Number(!!one.mine.pinnedAt) ||
@@ -142,6 +143,7 @@ function Row({ chat, isOpen }: { chat: Chat; isOpen: boolean }) {
 /** A message in one line. */
 export function preview(engine: Engine, say: Say, chat: Chat, message: Message): string {
   if (message.kind === 'SYSTEM') return systemLine(engine, say, chat, message);
+  if (message.kind === 'CALL') return callLine(engine, say, message);
   const sender = chat.members.find(({ person }) => person.id === message.senderId)?.person;
   const isMine = message.senderId === engine.account.id;
   if (message.kind === 'WINK' && !message.isDeleted) return winkLine(engine, say, chat, message);
@@ -165,6 +167,15 @@ export function gist(say: Say, { isDeleted, reading, content }: Message): string
       : file.kind === 'video'
         ? say('video')
         : file.name;
+}
+
+export function callLine(engine: Engine, say: Say, { senderId, details }: Message): string {
+  const { withVideo, end, seconds } = details ?? {};
+  if (end === 'DECLINED') return say('callRefused');
+  if (end === 'MISSED') {
+    return say(senderId === engine.account.id ? 'noAnswer' : withVideo ? 'missedVideo' : 'missedVoice');
+  }
+  return say('callFor', { what: say(withVideo ? 'videoCall' : 'voiceCall'), length: lengthOf(seconds) });
 }
 
 export function winkLine(engine: Engine, say: Say, chat: Chat, { senderId }: Message): string {

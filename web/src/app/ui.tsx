@@ -46,6 +46,14 @@ const paths = {
   star: 'M12 4l2.4 5.2 5.6.7-4.2 3.8 1.1 5.6L12 16.500l-4.900 2.800 1.100-5.600L4 9.900l5.600-.7z',
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6',
+  call: 'M6 3h3l2 5-2.500 2a12 12 0 005.500 5.500l2-2.500 5 2v3a3 3 0 01-3 3A15 15 0 013 6a3 3 0 013-3z',
+  hang: 'M3 14c0-3 4-6 9-6s9 3 9 6v2l-5 1-1-4H9l-1 4-5-1z',
+  camera: 'M3 6h12v12H3zM15 10l6-3v10l-6-3',
+  screen: 'M3 5h18v12H3zM8 21h8M12 14V8M9 11l3-3 3 3',
+  small: 'M20 4l-7 7M13 6v5h5M4 20l7-7M11 18v-5H6',
+  micOff:
+    'M3 3l18 18M9 9v2a3 3 0 004.500 2.600M15 11V6a3 3 0 00-6 0M5 11a7 7 0 0011 5.700M19 11a7 7 0 01-.6 2.800M12 18v3',
+  cameraOff: 'M3 3l18 18M7 6H3v12h12v-4M11 6h4v4l6-3v10',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
   poll: 'M5 20V10M12 20V4M19 20v-7',
   warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
@@ -445,13 +453,20 @@ export function Messages() {
     const timer = setTimeout(() => setText(''), 5000);
     return () => clearTimeout(timer);
   }, [text]);
+  // On top of everything, also of a call or a question.
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!text) return;
+    line.current!.hidePopover();
+    line.current!.showPopover();
+  }, [text]);
   const answer = (isYes: boolean) => {
     question!.done(isYes);
     setQuestion(undefined);
   };
   return (
     <>
-      <div className="toast" role="status" data-on={!!text}>
+      <div className="toast" role="status" ref={line} popover="manual" data-on={!!text}>
         {text}
       </div>
       {question && (

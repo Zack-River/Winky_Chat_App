@@ -106,7 +106,7 @@ export class AuthController {
   @Post('sign-out')
   @HttpCode(204)
   async signOut(@Me() me: Actor, @Res({ passthrough: true }) reply: Reply): Promise<void> {
-    this.sessions.onSignedOut(await this.database.write((tx) => this.sessions.end(tx, me.id, { only: me.deviceId })));
+    this.sessions.signedOut(await this.database.write((tx) => this.sessions.end(tx, me.id, { only: me.deviceId })));
     this.sessions.forget(reply);
   }
 }

@@ -153,3 +153,28 @@ Each step has its cases written first. The next step begins only when every case
 - P7-39 Every screen fits and can be read: ${name}
 - P7-40 Turning a phone, or opening the keyboard, keeps the newest message in sight
 - P7-41 A page that closes in the middle of receiving a key still reads the message later
+
+## Step 8: calls
+
+- P8-01 A call rings on every device of the others, and joining gives a pass for that one call
+- P8-02 Whoever cannot write to someone cannot call them either
+- P8-03 Two people who call each other at the same moment land in one call
+- P8-04 A call that nobody answers ends by itself, and only the others see it as missed
+- P8-05 Refusing ends a call of two, and in a group it only stops my own ringing
+- P8-06 The chat says how a call ended and how long it was
+- P8-07 Answering on another device moves the call there
+- P8-08 A group call goes on until the last person leaves, and has a limit
+- P8-09 Whoever is taken out of the group, or signed out, is out of the call too
+- P8-10 A device that disappears leaves the call, and only the real call server can say so
+- P8-11 The call's key is stored locked, and when members change exactly one new key wins
+- P8-12 Without a call server the rest works, and calling says why it cannot
+- P8-13 Everyone in a call opens the same key, and a key from another call is refused
+- P8-14 After someone is taken out, the others get a new key that this person cannot open
+- P8-15 Two people talk, mute, and hang up, and both chats show the call
+- P8-16 Video and a shared screen arrive on the other side
+- P8-17 Three people in a group call: one joins late from the chat, and one is taken out
+- P8-18 Whoever has a pass but no key gets only noise from the call server
+- P8-19 A cut connection comes back into the same call
+- P8-20 During a call I can read and write, and come back to it
+- P8-21 A missed call shows in the chat, and one press calls back
+- P8-22 Every call screen fits and can be read

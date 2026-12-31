@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-162 tests, 0 failed. Checked up to step 7.
+189 tests, 0 failed. Checked up to step 8.
 
 ## Step 1
 
@@ -168,3 +168,30 @@ Written by `scripts/step.mjs`. Do not edit.
 | P7-39 | Every screen fits and can be read: ${name} | 6 | Passed |
 | P7-40 | Turning a phone, or opening the keyboard, keeps the newest message in sight | 1 | Passed |
 | P7-41 | A page that closes in the middle of receiving a key still reads the message later | 1 | Passed |
+
+## Step 8
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P8-01 | A call rings on every device of the others, and joining gives a pass for that one call | 1 | Passed |
+| P8-02 | Whoever cannot write to someone cannot call them either | 1 | Passed |
+| P8-03 | Two people who call each other at the same moment land in one call | 1 | Passed |
+| P8-04 | A call that nobody answers ends by itself, and only the others see it as missed | 1 | Passed |
+| P8-05 | Refusing ends a call of two, and in a group it only stops my own ringing | 1 | Passed |
+| P8-06 | The chat says how a call ended and how long it was | 1 | Passed |
+| P8-07 | Answering on another device moves the call there | 1 | Passed |
+| P8-08 | A group call goes on until the last person leaves, and has a limit | 1 | Passed |
+| P8-09 | Whoever is taken out of the group, or signed out, is out of the call too | 1 | Passed |
+| P8-10 | A device that disappears leaves the call, and only the real call server can say so | 1 | Passed |
+| P8-11 | The call's key is stored locked, and when members change exactly one new key wins | 1 | Passed |
+| P8-12 | Without a call server the rest works, and calling says why it cannot | 1 | Passed |
+| P8-13 | Everyone in a call opens the same key, and a key from another call is refused | 1 | Passed |
+| P8-14 | After someone is taken out, the others get a new key that this person cannot open | 1 | Passed |
+| P8-15 | Two people talk, mute, and hang up, and both chats show the call | 1 | Passed |
+| P8-16 | Video and a shared screen arrive on the other side | 1 | Passed |
+| P8-17 | Three people in a group call: one joins late from the chat, and one is taken out | 1 | Passed |
+| P8-18 | Whoever has a pass but no key gets only noise from the call server | 1 | Passed |
+| P8-19 | A cut connection comes back into the same call | 1 | Passed |
+| P8-20 | During a call I can read and write, and come back to it | 1 | Passed |
+| P8-21 | A missed call shows in the chat, and one press calls back | 1 | Passed |
+| P8-22 | Every call screen fits and can be read | 6 | Passed |

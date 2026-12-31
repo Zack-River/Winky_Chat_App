@@ -128,7 +128,7 @@ export class MessagesService implements OnModuleInit {
   /** The next number. Call it with the chat locked. */
   async write(
     tx: Tx,
-    { chat }: Place,
+    { chat }: Pick<Place, 'chat'>,
     data: Omit<Prisma.MessageUncheckedCreateInput, 'chatId' | 'number' | 'keyRound' | 'kind'> & { kind: MessageKind },
   ): Promise<Message> {
     const now = new Date();

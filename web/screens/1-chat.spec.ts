@@ -164,6 +164,8 @@ test('P7-24 A draft waits for me, and a message that is only "lol" becomes an em
 });
 
 test('P7-25 Search forgives Arabic spelling and opens an old message', async ({ browser }) => {
+  // It writes 55 messages by hand, which is slow when other browsers run beside it.
+  test.setTimeout(120_000);
   const [mona, omar] = await pair(browser);
   await write(mona, 'قابلني عند المكتبة الأحد');
   await expect(bubble(omar, 'المكتبة')).toBeVisible();

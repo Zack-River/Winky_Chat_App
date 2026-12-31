@@ -3,7 +3,8 @@ import { type Say, useSay, useTimes } from '../app/language.ts';
 import { nameOf, useBlobUrl, useEngine, useNews } from '../app/state.ts';
 import { Button, type Choice, Dialog, Icon, IconButton, Menu, useAsk, useCopy, useToast } from '../app/ui.tsx';
 import type { Attached, Chat, FileRef, Message, Outgoing } from '../engine/types.ts';
-import { gist, systemLine, winkLine } from './chats.tsx';
+import { useCalls } from './call.tsx';
+import { callLine, gist, systemLine, winkLine } from './chats.tsx';
 
 const quick = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
 
@@ -37,6 +38,7 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
       </p>
     );
   }
+  if (kind === 'CALL') return <CallRow chat={chat} message={message} />;
   const sender = chat.members.find(({ person }) => person.id === senderId)?.person;
   const isOpen = reading === 'open' && !isDeleted;
   const isAdmin = chat.kind === 'GROUP' && chat.mine.role !== 'MEMBER';
@@ -161,6 +163,29 @@ export function Bubble({ chat, message, isSameSender, isShown, onShow, onReply, 
       <Reactions chat={chat} message={message} />
       {menu && (
         <Menu label={say('more')} choices={choices} extra={reactRow} at={menu} onClose={() => setMenu(undefined)} />
+      )}
+    </div>
+  );
+}
+
+/** How a call ended. Someone who missed it can call back from here. */
+function CallRow({ chat, message }: { chat: Chat; message: Message }) {
+  const say = useSay();
+  const engine = useNews('connection', 'calls');
+  const calls = useCalls();
+  const { time } = useTimes();
+  const { withVideo, end } = message.details ?? {};
+  const isMissed = end === 'MISSED' && message.senderId !== engine.account.id;
+  const mayCall = isMissed && engine.isConnected && calls.mayCall(chat);
+  return (
+    <div className={`call-row ${isMissed ? 'missed' : ''}`} id={`m${message.number}`}>
+      <Icon name={withVideo ? 'camera' : 'call'} size={18} />
+      <span>{callLine(engine, say, message)}</span>
+      <time dateTime={message.sentAt}>{time(message.sentAt)}</time>
+      {mayCall && (
+        <Button isSmall onClick={() => calls.start(chat.id, !!withVideo)}>
+          {say('callBack')}
+        </Button>
       )}
     </div>
   );

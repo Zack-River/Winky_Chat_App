@@ -38,7 +38,7 @@ export async function device(browser: Browser, { size = 'computer', language = '
     isMobile: isTouch,
     locale: language === 'ar' ? 'ar-EG' : 'en-GB',
     colorScheme: look,
-    permissions: ['clipboard-read', 'clipboard-write', 'microphone'],
+    permissions: ['clipboard-read', 'clipboard-write', 'microphone', 'camera'],
     extraHTTPHeaders: { 'x-forwarded-for': `10.${block}.${number >> 8}.${number & 255}` },
   });
   const page = await context.newPage();
@@ -65,7 +65,8 @@ export async function join(browser: Browser, name: string, kind?: Kind): Promise
   await form.locator('[name=username]').fill(username);
   await form.locator('[name=password]').fill(secret);
   await form.locator('.main').click();
-  await expect(page.locator('nav')).toBeVisible();
+  // Making the keys of a new device is slow when several browsers start at once.
+  await expect(page.locator('nav')).toBeVisible({ timeout: 30_000 });
   return { page, context, problems, name, username };
 }
 

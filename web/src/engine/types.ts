@@ -97,6 +97,20 @@ export interface Envelope {
   isPinned: boolean;
 }
 
+/** A call that runs now. Its key is locked like a message. */
+export interface Call {
+  id: string;
+  chatId: number;
+  withVideo: boolean;
+  startedBy: number | null;
+  startedAt: string;
+  isRinging: boolean;
+  people: { userId: number; deviceId: number; joinedAt: string }[];
+  key: { number: number; userId: number | null; body: Locked | null };
+  /** The people changed since this key was made, so a new one is on its way. */
+  isKeyOld: boolean;
+}
+
 export interface Locked {
   algorithm: string;
   ciphertext: string;

@@ -52,7 +52,7 @@ test.each([
   ['removed without saying up to where', `UPDATE members SET state = 'REMOVED' WHERE chat_id = 1`],
   [
     'two running calls in one chat',
-    `INSERT INTO calls (id, chat_id, with_video) VALUES (gen_random_uuid(), 1, true), (gen_random_uuid(), 1, true)`,
+    `INSERT INTO calls (id, chat_id, with_video, key_locked) VALUES (gen_random_uuid(), 1, true, 'x'), (gen_random_uuid(), 1, true, 'x')`,
   ],
   [
     'a file over 100 MB',

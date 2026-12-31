@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Engine } from '../engine/engine.ts';
 import { Approve } from '../screens/approve.tsx';
+import { CallLayer } from '../screens/call.tsx';
 import { Home } from '../screens/home.tsx';
 import { Welcome } from '../screens/welcome.tsx';
 import { type Language, LanguageContext, sayIn } from './language.ts';
@@ -97,7 +98,13 @@ export function App() {
 
 function Inside() {
   const engine = useNews('standing');
-  return engine.standing === 'ready' ? <Home /> : <Approve />;
+  return engine.standing === 'ready' ? (
+    <CallLayer>
+      <Home />
+    </CallLayer>
+  ) : (
+    <Approve />
+  );
 }
 
 export const Notice = ({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) => (

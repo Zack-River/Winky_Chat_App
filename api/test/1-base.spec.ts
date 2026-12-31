@@ -69,7 +69,7 @@ test('P1-06 the typed model matches the real tables', () => {
   );
   // Indexes over a part of a table live only in the migration. Prisma does not know them.
   const partial =
-    /devices_live|invites_|messages_disappear|messages_replies|one_time_codes_user|promises_open|reports_open|scheduled_|files_unsent|members_one_owner|members_of_user|calls_one_at_a_time|call_members_once|one_time_keys_fallback/;
+    /devices_live|invites_|messages_disappear|messages_replies|one_time_codes_user|promises_open|reports_open|scheduled_|files_unsent|members_one_owner|members_of_user|calls_one_at_a_time|calls_running|call_members_once|one_time_keys_fallback/;
   const rest = sql
     .split('\n')
     .filter((line) => line && !line.startsWith('--') && !(line.startsWith('DROP INDEX') && partial.test(line)));

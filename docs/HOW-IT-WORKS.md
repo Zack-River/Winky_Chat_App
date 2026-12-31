@@ -14,6 +14,8 @@ flowchart LR
   A --> P[(PostgreSQL)]
   A --> R[(Redis)]
   A --> F[(Locked files)]
+  S <-- locked sound and pictures --> L[Call server, LiveKit]
+  A -- passes, and who may stay --> L
 ```
 
 The engine (`web/src/engine`) knows nothing about screens. It holds the chats, the queue of what waits to leave, and the keys. The screens draw what it has, so an open app and one without a connection run the same code.
@@ -43,6 +45,30 @@ sequenceDiagram
   end
 ```
 
+## A call
+
+```mermaid
+sequenceDiagram
+  participant M as Mona's device
+  participant S as Server
+  participant O as Omar's device
+  participant L as Call server
+  M->>M: Make a key for this call
+  M->>S: Start a call, with the key locked for each device
+  S->>L: Open a room
+  S-->>M: A pass for this room, valid for two minutes
+  S-->>O: It rings
+  O->>S: Answer
+  S-->>O: A pass, and the locked key
+  O->>O: Open the key, check that it belongs to this call
+  M->>L: Sound and pictures, locked frame by frame
+  L->>O: The same, still locked
+```
+
+The server decides who may be in a call, and the call server only carries it. When someone leaves the chat, signs out or loses a device, the server takes them out of the room. The devices that stay make a new key: the server takes the first one offered, and each device refuses a key that is older or made for another call.
+
+A call that nobody answers ends after 45 seconds. News from the call server are only a hint: the server asks it who is really there, also every 15 seconds without any news. So a call ends even when a browser disappears.
+
 ## Catching up
 
 Every chat has two counters. `lastNumber` grows with each message, and `lastChange` with each edit, reaction, vote, pin or deletion. A device sends the two numbers it reached for each chat, and receives only what came after them. The live connection is a shortcut: if a number is missing in between, the device asks for the rest.
@@ -69,6 +95,8 @@ It cannot read: message text, pictures, files, voice notes, poll questions and c
 
 It can see: usernames, names, profile photos and contacts, who is in which chat, group names, photos and descriptions, when messages are sent and how large they are, that someone reacted, and which number in a poll someone chose.
 
+Of a call, it can see who is in it, from which device, when and for how long, and whether it is voice, video or a shared screen. The call server also sees internet addresses and how loud someone is, which it uses to show who speaks. Neither can hear the sound or see the pictures.
+
 A person can always keep what they read before they were taken out, and anyone can photograph a screen. Encryption does not change that.
 
 ## Limits of this design
@@ -77,56 +105,6 @@ A person can always keep what they read before they were taken out, and anyone c
 - An old message opened from the locked copy cannot prove who wrote it. The app marks it.
 - The encryption library is made by the Matrix project. The way it is used here has not been reviewed by anyone independent.
 
-## The tables
+## More
 
-```mermaid
-erDiagram
-  User |o--o{ AuditEntry : ""
-  Chat ||--o{ BackupKey : ""
-  KeyBackup ||--o{ BackupKey : ""
-  User ||--o{ Block : ""
-  Call ||--o{ CallMember : ""
-  User ||--o{ CallMember : ""
-  Chat ||--o{ Call : ""
-  User |o--o{ Call : ""
-  Chat ||--o{ ChatChange : ""
-  User |o--o{ ChatChange : ""
-  User |o--o{ Chat : ""
-  User ||--o{ Contact : ""
-  Device ||--o{ DeviceMail : ""
-  User ||--o{ Device : ""
-  Chat ||--o{ File : ""
-  Message |o--o{ File : ""
-  User |o--o{ File : ""
-  User ||--o{ Identity : ""
-  Chat |o--o{ Invite : ""
-  User ||--o{ Invite : ""
-  User ||--o{ KeyBackup : ""
-  Chat ||--o{ Member : ""
-  User ||--o{ Member : ""
-  Chat ||--o{ Message : ""
-  Message |o--o{ Message : ""
-  Device |o--o{ Message : ""
-  User |o--o{ Message : ""
-  User ||--o{ OneTimeCode : ""
-  Device ||--o{ OneTimeKey : ""
-  User ||--o{ Passkey : ""
-  Message ||--o{ Pin : ""
-  User |o--o{ Pin : ""
-  Message ||--o{ PollVote : ""
-  User ||--o{ PollVote : ""
-  Message ||--o{ Pledge : ""
-  User ||--o{ Pledge : ""
-  Device ||--o{ PushSubscription : ""
-  Message ||--o{ Reaction : ""
-  User ||--o{ Reaction : ""
-  User |o--o{ Report : ""
-  User ||--o{ Report : ""
-  Member ||--o{ ScheduledMessage : ""
-  Device ||--o{ ScheduledMessage : ""
-  Message ||--o{ Star : ""
-  User ||--o{ Star : ""
-  User ||--o{ TwoStep : ""
-```
-
-The full model is in `api/prisma/schema.prisma`, and the rules the database enforces itself are in `api/prisma/migrations`.
+[Every diagram](DIAGRAMS.md): architecture, data flow, keys, signing in, files, groups and calls. [The database](DATABASE.md): every table, column and rule.

@@ -14,6 +14,7 @@ This is a personal project. The people in the pictures are invented, and there i
 - **Several devices.** A new device is let in by comparing seven pictures on both, or with a recovery key. Then it reads the old chats too.
 - **Works offline.** The app opens, searches and writes without a connection. What you wrote leaves by itself later, once and in order.
 - **Groups up to 256 people**, with admins, invite links, approval for new people, and polls.
+- **Calls:** voice, video and a shared screen, for two people or a group of up to 16. The sound and pictures are encrypted on the devices. A missed call stays in the chat, and one press calls back.
 - **The rest of a chat:** answers, edits, reactions, forwarding, pins, stars, disappearing messages, sent, delivered and read marks, and the wink.
 
 ## The hard parts
@@ -21,13 +22,14 @@ This is a personal project. The people in the pictures are invented, and there i
 - **Members change while someone writes.** Every message names the key round it was written for. The server refuses one from an older round, and the device locks it again for the people who are in the group now. So whoever was taken out cannot read what comes next.
 - **A device that was away.** Each chat keeps two counters, one for messages and one for changes to them. A device says how far it got and receives only the rest, even when messages arrived out of order.
 - **Nothing twice.** Each message has an id made on the device. If the answer is lost and it is sent again, the server returns the first one.
+- **A call whose people change.** The key of a call is made on a device and sent locked, like a message. When someone is taken out, the others switch to a new key, and the call goes on. One test joins with a valid pass and the wrong key, and gets no picture and no sound.
 - **A server that lies.** The tests also play a dishonest server that adds a device, moves a reaction to another message or swaps a file. The app refuses each one.
 
-[How it is built](docs/HOW-IT-WORKS.md) has the diagrams, and exactly what the server can and cannot see.
+[How it works](docs/HOW-IT-WORKS.md) says exactly what the server can and cannot see. [Diagrams](docs/DIAGRAMS.md) show the architecture, the data flow, the keys and the calls, and [the database](docs/DATABASE.md) shows every table.
 
 ## Tests
 
-162 automated tests cover 130 planned cases, and all pass. GitHub runs the same check on every push.
+189 automated tests cover 152 planned cases, and all pass. GitHub runs the same check on every push.
 
 [docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, from a 320-pixel phone to a computer, in both languages, light and dark, with an accessibility check on each.
 
@@ -36,7 +38,7 @@ This is a personal project. The people in the pictures are invented, and there i
 You need Docker.
 
 ```sh
-cp .env.example .env   # then fill in the two values
+cp .env.example .env   # then fill in the three values
 docker compose up
 ```
 
@@ -47,16 +49,17 @@ To run every check:
 ```sh
 export COMPOSE_FILE=compose.yaml:compose.test.yaml
 docker compose run --rm --no-deps web npm ci
-sh scripts/check.sh 7
+sh scripts/check.sh 8
 ```
 
 ## Built with
 
-TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, IndexedDB, and [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk-crypto-wasm) for the encryption. I did not write my own cryptography.
+TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, IndexedDB, [LiveKit](https://github.com/livekit/livekit) for carrying calls, and [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk-crypto-wasm) for the encryption. I did not write my own cryptography.
 
 ## What is not there yet
 
-- Voice and video calls, notifications, and messages sent later.
+- Notifications, and messages sent later. A call rings only while Winky is open.
+- Calls have been tested on one computer, with the browser's test camera and microphone. They have not been tried between real phones or over a poor connection.
 - Nobody independent has reviewed the security. Please do not trust it with something that could hurt you.
 
 ## Licence

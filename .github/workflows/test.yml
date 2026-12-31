@@ -17,10 +17,10 @@ jobs:
       - name: Prepare
         # The containers work as user 1000, and this machine's own user is another one.
         run: |
-          { echo "DB_PASSWORD=$(openssl rand -hex 12)"; echo "APP_KEY=$(openssl rand -hex 32)"; } > .env
+          { echo "DB_PASSWORD=$(openssl rand -hex 12)"; echo "APP_KEY=$(openssl rand -hex 32)"; echo "CALL_SECRET=$(openssl rand -hex 32)"; } > .env
           sudo chown -R 1000:1000 .
           sudo docker compose run --rm --no-deps -T api sh -c 'npm ci && npx prisma generate'
           sudo env COMPOSE_FILE=compose.yaml:compose.test.yaml docker compose run --rm --no-deps -T web npm ci
           sudo docker compose up -d --wait postgres redis
       - name: The same checks as on a developer's computer
-        run: sudo env "PATH=$PATH" sh scripts/check.sh 7
+        run: sudo env "PATH=$PATH" sh scripts/check.sh 8

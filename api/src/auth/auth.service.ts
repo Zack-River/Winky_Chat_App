@@ -149,7 +149,7 @@ export class AuthService {
       await this.audit.record(tx, 'password_reset', row.userId);
       return this.sessions.end(tx, row.userId);
     });
-    this.sessions.onSignedOut(ended);
+    this.sessions.signedOut(ended);
   }
 
   /** The name of a suspended or deleted account is right, but it opens nothing. */

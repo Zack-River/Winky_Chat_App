@@ -14,6 +14,7 @@ $run web npm run -s check </dev/null >"$out/web" 2>&1 & web=$!
 # Whole devices against a running server, with its own database.
 (
   docker compose exec -T postgres createdb -U winky winky_devices 2>/dev/null
+  docker compose up -d --no-deps --wait web-test && docker compose up -d --no-deps --force-recreate --wait livekit-test
   docker compose up -d --no-deps --force-recreate --wait api-test || { docker compose logs --tail 40 api-test; exit 1; }
   $run -v "$out:/out" -e NO_COLOR=1 web npx vitest run --reporter=default --reporter=json --outputFile.json=/out/devices.json </dev/null
 ) >"$out/devices" 2>&1 & devices=$!

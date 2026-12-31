@@ -18,6 +18,7 @@ export const limits = {
   report: [10, 60 * minute],
   newChat: [30, 60 * minute],
   message: [240, minute],
+  call: [30, 10 * minute],
   claim: [300, minute],
   mail: [600, minute],
   file: [120, 10 * minute],

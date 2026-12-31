@@ -84,7 +84,7 @@ export class AccountService {
       await this.audit.record(tx, 'password_changed', me.id);
       return this.sessions.end(tx, me.id, { except: me.deviceId });
     });
-    this.sessions.onSignedOut(ended);
+    this.sessions.signedOut(ended);
   }
 
   /** Kept aside until the link in the email is opened, so nobody can claim an address that is not theirs. */
@@ -144,7 +144,7 @@ export class AccountService {
       if (ids.length) await this.audit.record(tx, 'device_signed_out', me.id, me.id, { devices: ids });
       return ids;
     });
-    this.sessions.onSignedOut(ended);
+    this.sessions.signedOut(ended);
   }
 
   /** The row stays, emptied, so that old chats keep a sender. The username is free again. */
@@ -179,7 +179,7 @@ export class AccountService {
       await this.audit.record(tx, 'account_deleted', userId);
       return devices;
     });
-    this.sessions.onSignedOut(ended);
+    this.sessions.signedOut(ended);
     this.sessions.forget(reply);
   }
 }

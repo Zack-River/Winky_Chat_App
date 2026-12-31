@@ -32,6 +32,25 @@ services:
     ports: ["127.0.0.1:8125:8025"]
     mem_limit: 64m
 
+  # Carries the sound and pictures of calls, locked by the devices. Browsers reach its door through the web server,
+  # and send sound and pictures to these two ports.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1, enable_loopback_candidate: true }
+        room: { auto_create: false }
+        keys: { winky: ${CALL_SECRET} }
+        webhook: { api_key: winky, urls: [http://api:4000/api/calls/news] }
+        logging: { level: warn }
+    ports: ["127.0.0.1:7881:7881", "127.0.0.1:7882:7882/udp"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7880/"]
+      interval: 3s
+      retries: 20
+    mem_limit: 256m
+
   api:
     build: { context: ./docker, dockerfile: api.Dockerfile }
     command: sh -c "[ -d node_modules/@nestjs ] || npm ci; npx prisma generate && npx prisma migrate deploy && npm run start:dev"
@@ -41,6 +60,8 @@ services:
       REDIS_URL: redis://redis:6379
       APP_KEY: ${APP_KEY:?copy .env.example to .env first}
       SMTP_URL: smtp://mail:1025
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_SECRET: ${CALL_SECRET:?see .env.example}
       PUBLIC_URL: http://localhost:5273
       COOKIE_SECURE: "false"
     volumes: [./api:/app, files:/data/files]
@@ -63,6 +84,7 @@ services:
     command: sh -c "[ -d node_modules/react ] || npm ci; npm run build && npx vite preview"
     environment:
       API_URL: http://api:4000
+      LIVEKIT_URL: http://livekit:7880
     volumes: [./web:/app]
     ports: ["127.0.0.1:5273:5273"]
     depends_on:
