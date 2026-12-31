@@ -191,14 +191,16 @@ export class ChatsService implements OnModuleInit {
 
   /** Holds the chat until the transaction ends. Everything that changes a chat takes turns here. */
   async lock(tx: Tx, id: number, userId: number): Promise<Place> {
-    await tx.$queryRaw`SELECT id FROM chats WHERE id = ${id} FOR UPDATE`;
-    const mine = await tx.member.findUnique({
-      where: { chatId_userId: { chatId: id, userId } },
-      include: { chat: true },
-    });
+    const [chat] = await tx.$queryRaw<Chat[]>`
+      SELECT id, kind::text, pair_key AS "pairKey", title, about, photo_path AS "photoPath", last_number AS "lastNumber",
+        last_change AS "lastChange", key_round AS "keyRound", only_admins_write AS "onlyAdminsWrite",
+        approve_joining AS "approveJoining", disappear_days AS "disappearDays", created_by AS "createdById",
+        created_at AS "createdAt", last_message_at AS "lastMessageAt"
+      FROM chats WHERE id = ${id} FOR UPDATE`;
+    // Read only now. In one question with the lock it could be what was true before the wait.
+    const mine = chat && (await tx.member.findUnique({ where: { chatId_userId: { chatId: id, userId } } }));
     if (!mine) throw notFound();
-    const { chat, ...rest } = mine;
-    return { chat, mine: rest };
+    return { chat, mine };
   }
 
   /** Tells every member to read the chat again. */

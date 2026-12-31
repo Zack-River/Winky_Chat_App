@@ -72,8 +72,8 @@ export class AuthController {
   @Public('Starts signing in with a passkey')
   @Post('passkey/start')
   @HttpCode(200)
-  startPasskey() {
-    return this.passkeys.startSignIn();
+  startPasskey(@Ip() ip: string) {
+    return this.passkeys.startSignIn(ip);
   }
 
   @Public('Signs this device in with a passkey')

@@ -59,7 +59,7 @@ export class Browser {
 
   constructor(
     private readonly app: NestFastifyApplication,
-    private readonly address: string,
+    readonly address: string,
   ) {}
 
   get cookie(): string {
@@ -146,6 +146,20 @@ export class World {
     return world;
   }
 
+  /** One more server with the same database and Redis, as when several share the work. */
+  static async beside(): Promise<World> {
+    const app = await createApp(undefined, ['error']);
+    await app.listen(0, '127.0.0.1');
+    return new World(app);
+  }
+
+  /** The same device, now talking to this server. */
+  take(from: Browser): Browser {
+    const browser = this.browser(from.address);
+    for (const [name, value] of from.cookies) browser.cookies.set(name, value);
+    return browser;
+  }
+
   /** Each comes from another address, so limits for one never stop the next. */
   browser = (address = `10.0.${this.addresses >> 8}.${++this.addresses & 255}`) => new Browser(this.app, address);
 
@@ -173,9 +187,13 @@ export class World {
     return browser;
   }
 
-  listen(browser: Browser, origin = process.env.PUBLIC_URL!): Promise<Listener> {
+  get address(): string {
     const { port } = this.app.getHttpServer().address() as AddressInfo;
-    const socket = io(`http://127.0.0.1:${port}`, {
+    return `http://127.0.0.1:${port}`;
+  }
+
+  listen(browser: Browser, origin = process.env.PUBLIC_URL!): Promise<Listener> {
+    const socket = io(this.address, {
       path: '/api/live',
       transports: ['websocket'],
       forceNew: true,
@@ -187,6 +205,7 @@ export class World {
     return new Promise((resolve, reject) => {
       socket.on('ready', () => resolve(listener));
       socket.on('connect_error', reject);
+      socket.on('disconnect', () => reject(new Error('closed')));
     });
   }
 

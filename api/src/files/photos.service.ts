@@ -4,6 +4,7 @@ import { buffer } from 'node:stream/consumers';
 import { type Readable, Readable as Stream } from 'node:stream';
 import { AccountService } from '../account/account.service.js';
 import type { Actor } from '../auth/actor.js';
+import { Limits } from '../auth/limits.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { GroupsService } from '../chats/groups.service.js';
 import { notFound, Problem } from '../common/problem.js';
@@ -32,6 +33,7 @@ export class PhotosService implements OnModuleInit {
     private readonly groups: GroupsService,
     private readonly chats: ChatsService,
     private readonly account: AccountService,
+    private readonly limits: Limits,
   ) {}
 
   onModuleInit(): void {
@@ -43,6 +45,7 @@ export class PhotosService implements OnModuleInit {
   }
 
   async setMine(me: Actor, body: Readable | null): Promise<void> {
+    await this.limits.use('file', me.id);
     const path = body && (await this.keep(body));
     const { photoPath } = await this.database.user.findUniqueOrThrow({ where: { id: me.id } });
     await this.database.user.update({ where: { id: me.id }, data: { photoPath: path } });
@@ -50,6 +53,7 @@ export class PhotosService implements OnModuleInit {
   }
 
   async setGroup(me: Actor, id: number, body: Readable | null): Promise<void> {
+    await this.limits.use('file', me.id);
     const path = body && (await this.keep(body));
     const old = await this.groups
       .asAdmin(me, id, async (tx, { chat }) => {

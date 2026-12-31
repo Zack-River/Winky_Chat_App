@@ -31,6 +31,9 @@ function bodyOf(request: FastifyRequest): Readable {
   return body;
 }
 
+/** What the sender says. The connection itself ends the body there, so it cannot be more. */
+const sizeOf = (request: FastifyRequest) => Number(request.headers['content-length'] ?? NaN);
+
 @Section('Files')
 @Controller()
 export class FilesController {
@@ -43,7 +46,7 @@ export class FilesController {
   @Put('chats/:id/files/:fileId')
   @HttpCode(204)
   upload(@Id() chatId: number, @FileId() fileId: string, @Req() request: FastifyRequest, @Me() me: Actor) {
-    return this.files.upload(me, chatId, fileId, bodyOf(request));
+    return this.files.upload(me, chatId, fileId, bodyOf(request), sizeOf(request));
   }
 
   @Member('A locked file of a message I can read')

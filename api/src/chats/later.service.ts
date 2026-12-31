@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { AccountService } from '../account/account.service.js';
 import type { Actor } from '../auth/actor.js';
 import { Limits } from '../auth/limits.js';
@@ -31,7 +31,7 @@ const show = ({ bodyLocked, createdAt: _, ...row }: ScheduledMessage) => ({
  * again; if none did in time, it is not sent, and the sender is told.
  */
 @Injectable()
-export class LaterService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class LaterService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   /** Hear when a message could not leave at its time. */
   readonly onFailed: ((row: ScheduledMessage) => Promise<unknown>)[] = [];
   private readonly logger = new Logger('Later');
@@ -53,7 +53,7 @@ export class LaterService implements OnApplicationBootstrap, OnApplicationShutdo
     if (this.config.runJobs) this.timer = setInterval(() => void this.round(), 3000);
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  async beforeApplicationShutdown(): Promise<void> {
     clearInterval(this.timer);
     await this.running;
   }

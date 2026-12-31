@@ -14,6 +14,8 @@ export type Json = Record<string, any>;
 type Signatures = Record<string, Record<string, string>>;
 const kept = (value: unknown) => value as Prisma.InputJsonObject;
 const mostOneTimeKeys = 200;
+/** Everyone who writes to a device reads its keys, so nobody may make them long. */
+const longest = 20_000;
 
 /**
  * The post office for keys. It holds public keys and locked envelopes, and can open none of them.
@@ -75,8 +77,9 @@ export class KeysService implements OnModuleInit {
     const { publicKeys } = await tx.device.findUniqueOrThrow({ where: { id: me.deviceId } });
     const known = publicKeys as Json | null;
     if (known && JSON.stringify(known.keys) !== JSON.stringify(keys.keys)) throw new Problem('already_exists', 409);
-    const signatures = mix(known?.signatures, keys.signatures);
-    await tx.device.update({ where: { id: me.deviceId }, data: { publicKeys: kept({ ...keys, signatures }) } });
+    const next = { ...keys, signatures: mix(known?.signatures, keys.signatures) };
+    mustBeShort(next);
+    await tx.device.update({ where: { id: me.deviceId }, data: { publicKeys: kept(next) } });
     return !known;
   }
 
@@ -159,6 +162,7 @@ export class KeysService implements OnModuleInit {
   ) {
     for (const key of Object.values(keys))
       if (key.user_id !== userName(me.id)) throw new Problem('not_your_device', 403);
+    await this.limits.use('vouch', me.id);
     const data = {
       master: kept(keys.master_key),
       selfSigning: kept(keys.self_signing_key),
@@ -185,29 +189,36 @@ export class KeysService implements OnModuleInit {
     await this.tellAbout(me.id);
   }
 
-  /** One of my devices vouches for another of mine. */
+  /** One of my devices vouches for another of mine. Others hear of it only when that is new. */
   async sign(me: Actor, signed: Json): Promise<void> {
+    await this.limits.use('vouch', me.id);
     const own = (signed[userName(me.id)] ?? {}) as Record<string, Json>;
-    await this.database.write(async (tx) => {
+    const isNew = await this.database.write(async (tx) => {
+      let isChanged = false;
+      const add = (keys: Json, more: Signatures) => {
+        const next = { ...keys, signatures: mix(keys.signatures, more) };
+        mustBeShort(next);
+        isChanged ||= JSON.stringify(next) !== JSON.stringify(keys);
+        return kept(next);
+      };
       for (const [name, value] of Object.entries(own)) {
         if (typeof value?.signatures !== 'object') continue;
         const id = deviceNumber(name);
         const device = id && (await tx.device.findFirst({ where: { id, userId: me.id, signedOutAt: null } }));
         if (device && device.publicKeys) {
-          const keys = device.publicKeys as Json;
-          const publicKeys = kept({ ...keys, signatures: mix(keys.signatures, value.signatures) });
+          const publicKeys = add(device.publicKeys as Json, value.signatures);
           await tx.device.update({ where: { id }, data: { publicKeys } });
           continue;
         }
         const identity = await tx.identity.findUnique({ where: { userId: me.id } });
         const master = identity?.master as Json | undefined;
         if (!master || !Object.values(master.keys as Json).includes(name)) continue;
-        const next = kept({ ...master, signatures: mix(master.signatures, value.signatures) });
-        await tx.identity.update({ where: { userId: me.id }, data: { master: next } });
+        await tx.identity.update({ where: { userId: me.id }, data: { master: add(master, value.signatures) } });
       }
-      await this.devicesChanged(tx, me.id);
+      if (isChanged) await this.devicesChanged(tx, me.id);
+      return isChanged;
     });
-    await this.tellAbout(me.id);
+    if (isNew) await this.tellAbout(me.id);
   }
 
   /** Carries locked envelopes to single devices. */
@@ -241,6 +252,8 @@ export class KeysService implements OnModuleInit {
           content: kept(content),
         }));
     });
+    const bytes = data.reduce((sum, { content }) => sum + JSON.stringify(content).length, 0);
+    if (bytes) await this.limits.use('mailBytes', me.id, bytes);
     await this.database.deviceMail.createMany({ data, skipDuplicates: true });
     this.live.toDevices([...new Set(data.map(({ toDeviceId }) => toDeviceId))], 'mail');
   }
@@ -303,6 +316,10 @@ export class KeysService implements OnModuleInit {
     this.live.toUsers([...new Set([userId, ...rows.map(({ user_id: id }) => id)])], 'keys', { userId });
   }
 }
+
+const mustBeShort = (keys: Json): void => {
+  if (JSON.stringify(keys).length > longest) throw new Problem('too_large', 413);
+};
 
 const mix = (one: Signatures = {}, two: Signatures = {}): Signatures =>
   Object.fromEntries(

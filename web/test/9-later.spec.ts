@@ -114,3 +114,21 @@ test('P10-08 locking a waiting message again never puts old words over new ones'
   await second.engine.readLater();
   expect(waits(second)).toEqual([['At six', null]]);
 });
+
+test('P9-03 a changed message that comes before its key is read as soon as the key is there', async () => {
+  const [a] = await pair('slow_a', 'slow_b');
+  const chat = [...a.engine.chats.keys()][0];
+  const second = await new Device().signIn(a.engine.account.username);
+  await second.engine.crypto.recover(await a.engine.crypto.makeRecoveryKey());
+  await until(() => second.engine.standing === 'ready');
+  let letIn = () => {};
+  const held = new Promise<void>((resolve) => (letIn = resolve));
+  second.before = async (url) => {
+    if (url.includes('/mail')) await held;
+  };
+  await plan(a, chat, 'At five', 3_600_000);
+  await until(() => second.engine.later.length === 1);
+  expect(waits(second)).toEqual([[undefined, null]]);
+  letIn();
+  await eventually(async () => waits(second), [['At five', null]]);
+});

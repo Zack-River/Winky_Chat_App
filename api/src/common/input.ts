@@ -3,8 +3,20 @@ import { ApiBody, ApiQuery } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Problem } from './problem.js';
 
+/** The one sign that the database cannot keep. No keyboard writes it. */
+function hasZero(value: unknown): boolean {
+  const waiting = [value];
+  while (waiting.length) {
+    const one = waiting.pop();
+    if (typeof one === 'string' && one.includes('\0')) return true;
+    if (one && typeof one === 'object') for (const entry of Object.entries(one)) waiting.push(...entry);
+  }
+  return false;
+}
+
 /** Reads a value through a schema, or names every wrong field. */
 export function checked<T>(schema: z.ZodType<T>, value: unknown): T {
+  if (hasZero(value)) throw new Problem('check_fields', 422, { form: 'invalid' });
   const result = schema.safeParse(value ?? {});
   if (result.success) return result.data;
 
@@ -55,13 +67,30 @@ export const Filters =
 
 export const Id = (name = 'id') => Param(name, ParseIntPipe);
 
+/**
+ * Signs that nobody sees, and signs that turn the text after them around. With them a name could look like another.
+ * The joiners inside emoji and the marks of Arabic stay.
+ */
+const hidden = /[\u0000-\u0008\u000B-\u001F\u007F\u00AD\u200B\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+const plain = (value: string) => value.replace(hidden, '').trim();
+
 /** Shared pieces of the schemas. */
-export const text = (max: number) => z.string().trim().min(1).max(max);
+export const text = (max: number) =>
+  z
+    .string()
+    .transform(plain)
+    .pipe(
+      z
+        .string()
+        .min(1)
+        .max(max)
+        .regex(/[\p{L}\p{N}\p{P}\p{S}]/u),
+    );
 export const optionalText = (max: number) =>
   z
     .string()
-    .trim()
-    .max(max)
+    .transform(plain)
+    .pipe(z.string().max(max))
     .nullish()
     .transform((value) => value || null);
 export const id = z.number().int().positive();

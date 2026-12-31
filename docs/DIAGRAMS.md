@@ -18,7 +18,9 @@
 14. [A message sent later](#a-message-sent-later)
 15. [A promise](#a-promise)
 16. [A notification](#a-notification)
-17. [How it is checked](#how-it-is-checked)
+17. [Several servers](#several-servers)
+18. [A server stops](#a-server-stops)
+19. [How it is checked](#how-it-is-checked)
 
 ## Who and what is around it
 
@@ -348,6 +350,60 @@ flowchart TB
   SHOW -->|pressed| O[The chat opens]
   SHOW -->|read on any device, once Winky runs here| C[It goes away]
 ```
+
+## Several servers
+
+`compose.servers.yaml` runs Winky as it would run for real: built, with several servers behind one door.
+
+```mermaid
+flowchart TB
+  B1[Mona's browser] --> D[door: Caddy, the built app, one address]
+  B2[Omar's browser] --> D
+  D -->|the server with the fewest connections| A1[api 1]
+  D --> A2[api 2]
+  D --> A3[api 3]
+  A1 --> PG[(postgres: one truth)]
+  A2 --> PG
+  A3 --> PG
+  A1 <-->|news for devices on other servers| RD[(redis)]
+  A2 <--> RD
+  A3 <--> RD
+  A1 --> FS[(one disk for locked files)]
+  A2 --> FS
+  A3 --> FS
+```
+
+No server remembers anything that another one needs. A device may send through one and listen on another.
+
+| What | How several servers agree |
+| --- | --- |
+| The order of messages | The chat's row in PostgreSQL is held while a message gets its number |
+| News to devices | Redis passes them on. A lost one is found by its missing number |
+| Who is online | One list in Redis for each person, with every open connection |
+| Limits | Counted in Redis, so asking another server does not help |
+| Work by the clock | A lock in Redis, or a claim on the row in PostgreSQL. Each thing happens once |
+| Signing out | Told to all servers, and each one also looks for itself every 45 seconds |
+
+## A server stops
+
+```mermaid
+sequenceDiagram
+  participant O as Omar's device
+  participant D as Door
+  participant A as Server 1
+  participant B as Server 2
+  Note over A: Gets the order to stop
+  A-->>O: Goodbye
+  A->>A: Finishes the requests it has
+  O->>D: Connect again
+  D->>B: Server 1 takes nothing new
+  B-->>O: Ready
+  O->>B: I have up to here. What did I miss?
+  B-->>O: The rest
+  A->>A: Leaves the database and Redis last
+```
+
+A message whose answer got lost is sent again with the same id, so it is stored once.
 
 ## How it is checked
 

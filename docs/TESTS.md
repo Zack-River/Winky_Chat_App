@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-256 tests, 0 failed. Checked up to step 10.
+282 tests, 0 failed. Checked up to step 11.
 
 ## Step 1
 
@@ -204,7 +204,7 @@ Written by `scripts/step.mjs`. Do not edit.
 | --- | --- | --- | --- |
 | P9-01 | A message written for later leaves at its time, once, and is a message like any other | 4 | Passed |
 | P9-02 | It leaves while every device of its writer is off | 1 | Passed |
-| P9-03 | It can be changed or taken back until it leaves, on any device of mine: it is sent or gone, never both | 3 | Passed |
+| P9-03 | It can be changed or taken back until it leaves, on any device of mine: it is sent or gone, never both | 4 | Passed |
 | P9-04 | A device that came after it was written reads it too, because it was locked again | 1 | Passed |
 | P9-05 | When no device was there to lock it again, it is not sent, and its writer is told and decides | 3 | Passed |
 | P9-06 | Whoever may not write at that time does not, and a deleted account leaves nothing | 1 | Passed |
@@ -243,3 +243,28 @@ Written by `scripts/step.mjs`. Do not edit.
 | P10-06 | What the chat says about someone in Arabic fits a woman and a man | 1 | Passed |
 | P10-07 | A new device is let in, and reads the old messages, when both say yes in the same moment | 1 | Passed |
 | P10-08 | Locking a waiting message again never puts old words over new ones | 2 | Passed |
+
+## Step 11
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P11-01 | News reach everyone in a chat, whichever server each of them is on | 1 | Passed |
+| P11-02 | Signing out through one server closes the connection on another | 1 | Passed |
+| P11-03 | A signed-out device whose connection was missed is closed within a minute | 2 | Passed |
+| P11-04 | Online and last seen are right when one person's devices are on two servers | 1 | Passed |
+| P11-05 | Limits count over all servers together | 1 | Passed |
+| P11-06 | A server that stops says goodbye, and its devices go on with another | 1 | Passed |
+| P11-07 | A call starts through one server, is taken through another, and ends for both | 1 | Passed |
+| P11-08 | Sixty devices on two servers write at once: every message arrives once, and in one order | 1 | Passed |
+| P11-09 | Whoever is blocked, or is no contact any more, stops seeing who is online and who types | 2 | Passed |
+| P11-10 | A sign-in with the old password opens nothing once the password has changed, also halfway | 2 | Passed |
+| P11-11 | Nobody can fill the server's memory or lock others out by asking to sign in | 2 | Passed |
+| P11-12 | A home network counts as one address, also with IPv6 | 1 | Passed |
+| P11-13 | One person cannot fill the disk or the mailboxes of others | 2 | Passed |
+| P11-14 | A device that nobody used for 90 days gets no more keys, and its mail is gone | 1 | Passed |
+| P11-15 | Vouching again for the same device changes nothing for others | 1 | Passed |
+| P11-16 | The id of another call neither opens nor closes that call | 1 | Passed |
+| P11-17 | Nobody can take the name that a deleted account will get | 1 | Passed |
+| P11-18 | A name cannot hide signs in it, and no text breaks the server | 1 | Passed |
+| P11-19 | Asking for a new password answers before it looks, and one person gets few of these emails | 1 | Passed |
+| P11-20 | A dishonest server cannot slip somebody into a chat of two | 1 | Passed |

@@ -20,10 +20,12 @@ export class FilesService {
   ) {}
 
   /** The device names the file, so sending it again after a lost answer changes nothing. */
-  async upload(me: Actor, chatId: number, id: string, body: Readable): Promise<void> {
+  async upload(me: Actor, chatId: number, id: string, body: Readable, bytes: number): Promise<void> {
     await this.mustBeIn(me, chatId);
     if (await this.isKnown(me, id)) return void body.resume();
     await this.limits.use('file', me.id);
+    // Counted before a byte is written, so the disk of all is safe from one.
+    await this.limits.use('fileBytes', me.id, Number.isInteger(bytes) ? Math.min(bytes, most) : most);
     const { path, size, sha256 } = await this.store.write(body, most);
     const data = { id, chatId, ownerId: me.id, path, sizeBytes: size, sha256, uploadedAt: new Date() };
     const { count } = await this.database.file.createMany({ data, skipDuplicates: true });
@@ -47,7 +49,10 @@ export class FilesService {
     const path = await this.store.copy(file.path);
     const { sizeBytes, sha256 } = file;
     const data = { id: newId, chatId, ownerId: me.id, path, sizeBytes, sha256, uploadedAt: new Date() };
-    await this.database.file.create({ data });
+    await this.database.file.create({ data }).catch(async (error) => {
+      await this.store.remove([path]);
+      throw error;
+    });
   }
 
   /** Uploaded, but the message never came. */

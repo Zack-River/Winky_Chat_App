@@ -9,7 +9,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "test": "vitest run",
-    "check": "tsc --noEmit && oxlint --type-aware src test && prettier --check src test \"!src/generated/**\""
+    "check": "tsc --noEmit && oxlint --type-aware src test load && prettier --check src test load \"!src/generated/**\""
   },
   "allowScripts": {
     "prisma": true,
@@ -65,6 +65,7 @@
   "overrides": {
     "minimatch": "^11.0.25",
     "mysql2": "^3.24.7",
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "glob": "^15.0.20"
   }
 }

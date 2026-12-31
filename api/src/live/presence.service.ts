@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -14,7 +14,7 @@ const alive = 70_000;
  * so a server that dies takes nobody "online" with it for more than a minute.
  */
 @Injectable()
-export class PresenceService implements OnModuleInit, OnApplicationShutdown {
+export class PresenceService implements OnModuleInit, BeforeApplicationShutdown {
   private readonly here = new Map<string, number>();
   private beat: NodeJS.Timeout;
 
@@ -35,6 +35,7 @@ export class PresenceService implements OnModuleInit, OnApplicationShutdown {
       return this.of(userId);
     });
     this.live.hear('unwatch', (socket, _me, data) => socket.leave(`presence:${Watch.parse(data).userId}`));
+    this.people.onTrustChanged.push((userId) => this.checkWatchers(userId));
     this.beat = setInterval(() => void this.keep(), alive / 3).unref();
   }
 
@@ -48,8 +49,16 @@ export class PresenceService implements OnModuleInit, OnApplicationShutdown {
     return (await this.redis.zcount(`online:${userId}`, Date.now(), '+inf')) > 0;
   }
 
-  /** After a change of privacy, everyone who watches asks again. */
-  forgetWatchers = (userId: number) => this.live.emptyRoom(`presence:${userId}`);
+  /** After a change of privacy, a block or a contact less: whoever may not see it any more hears nothing further. */
+  async checkWatchers(userId: number): Promise<void> {
+    const room = `presence:${userId}`;
+    for (const socket of await this.live.inRoom(room)) {
+      const { id } = socket.data.me as Actor;
+      if (await this.people.maySee(id, userId, 'seeLastSeen')) continue;
+      socket.leave(room);
+      socket.emit('presence', { userId, isOnline: false, lastSeenAt: null });
+    }
+  }
 
   private async came(me: Actor, socketId: string): Promise<void> {
     const before = await this.isOnline(me.id);
@@ -80,5 +89,5 @@ export class PresenceService implements OnModuleInit, OnApplicationShutdown {
     await change.exec().catch(() => undefined);
   }
 
-  onApplicationShutdown = () => clearInterval(this.beat);
+  beforeApplicationShutdown = () => clearInterval(this.beat);
 }

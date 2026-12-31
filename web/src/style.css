@@ -1063,6 +1063,13 @@ summary {
   overflow: hidden;
   white-space: nowrap;
 }
+.who small span {
+  min-width: 0;
+  padding-block: 3px;
+  margin-block: -3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @media (max-width: 359px) {
   .top {
     padding-inline: 14px;

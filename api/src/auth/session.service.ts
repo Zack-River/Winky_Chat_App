@@ -4,6 +4,7 @@ import { digestBytes, randomToken } from '../common/secret.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService, type Tx } from '../database/database.service.js';
 import type { Actor } from './actor.js';
+import { network } from './limits.js';
 import { deviceName } from './device-name.js';
 
 export const COOKIE = 'winky_device';
@@ -49,22 +50,47 @@ export class SessionService {
   async actor(token: string | undefined, ip: string): Promise<Actor | undefined> {
     if (!token) return undefined;
     const now = new Date();
-    const device = await this.database.device.findUnique({
-      where: { tokenHash: digestBytes(token), signedOutAt: null, expiresAt: { gt: now } },
-      select: {
-        id: true,
-        lastSeenAt: true,
-        user: { select: { id: true, username: true, role: true, suspendedAt: true, deletedAt: true } },
-      },
-    });
-    if (!device || device.user.suspendedAt || device.user.deletedAt) return undefined;
+    // Asked with every request, so it is one question and not two.
+    const [device] = await this.database.$queryRaw<(Omit<Actor, 'ip'> & { lastSeenAt: Date })[]>`
+      SELECT d.id AS "deviceId", d.last_seen_at AS "lastSeenAt", u.id, u.username, u.role::text
+      FROM devices d JOIN users u ON u.id = d.user_id
+      WHERE d.token_hash = ${digestBytes(token)} AND d.signed_out_at IS NULL AND d.expires_at > ${now}
+        AND u.suspended_at IS NULL AND u.deleted_at IS NULL`;
+    if (!device) return undefined;
+    const { id, username, role, deviceId } = device;
     // Used devices stay signed in. Writing it once in five minutes is enough.
     if (now.getTime() - device.lastSeenAt.getTime() > 5 * 60_000) {
       const expiresAt = new Date(now.getTime() + days * dayMs);
-      await this.database.device.update({ where: { id: device.id }, data: { lastSeenAt: now, expiresAt } });
+      await this.database.device.update({ where: { id: deviceId }, data: { lastSeenAt: now, expiresAt } });
     }
-    const { id, username, role } = device.user;
-    return { id, username, role, deviceId: device.id, ip };
+    return { id, username, role, deviceId, ip: network(ip) };
+  }
+
+  /** Which of these devices are still signed in. */
+  async stillIn(ids: number[]): Promise<Set<number>> {
+    const rows = await this.database.device.findMany({
+      where: {
+        id: { in: ids },
+        signedOutAt: null,
+        expiresAt: { gt: new Date() },
+        user: { suspendedAt: null, deletedAt: null },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map(({ id }) => id));
+  }
+
+  /** A device that nobody used for so long is signed out for good, so nothing is locked for it any more. */
+  async endExpired(): Promise<number> {
+    const rows = await this.database.device.findMany({
+      where: { signedOutAt: null, expiresAt: { lte: new Date() } },
+      select: { id: true, userId: true },
+      take: 1000,
+    });
+    for (const { id, userId } of rows) {
+      this.signedOut(await this.database.write((tx) => this.end(tx, userId, { only: id })));
+    }
+    return rows.length;
   }
 
   /** Signs out one device, some, or all of a person's. Says which. */

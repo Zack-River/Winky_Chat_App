@@ -27,13 +27,14 @@ This is a personal project. The people in the pictures are invented, and there i
 - **Nothing twice.** Each message has an id made on the device. If the answer is lost and it is sent again, the server returns the first one.
 - **A call whose people change.** The key of a call is made on a device and sent locked, like a message. When someone is taken out, the others switch to a new key, and the call goes on. One test joins with a valid pass and the wrong key, and gets no picture and no sound.
 - **A message that waits, and new devices.** The server keeps it locked, so it cannot lock it again when someone adds a device. Your own devices do that as soon as one is on. If none was, the message is not sent to the wrong set of devices: you are told, and you decide.
-- **A server that lies.** The tests also play a dishonest server that adds a device, moves a reaction to another message or swaps a file. The app refuses each one.
+- **A server that lies.** The tests also play a dishonest server that adds a device, moves a reaction to another message, swaps a file or slips someone into a chat of two. The app refuses each one.
+- **Several servers.** Devices of one chat can be on different servers, and still see one order, with nothing missing and nothing twice. When a server stops, it finishes what it began, and its devices go on with another.
 
-[How it works](docs/HOW-IT-WORKS.md) says exactly what the server can and cannot see. [Diagrams](docs/DIAGRAMS.md) show the architecture, the data flow, the keys and the calls, and [the database](docs/DATABASE.md) shows every table.
+[How it works](docs/HOW-IT-WORKS.md) says exactly what the server can and cannot see. [Diagrams](docs/DIAGRAMS.md) show the architecture, the data flow, the keys and the calls, and [the database](docs/DATABASE.md) shows every table. [Security](docs/SECURITY.md) lists what my own review of the code found and what is still open, and [Measured](docs/MEASURED.md) says how much it carries.
 
 ## Tests
 
-256 automated tests cover 190 planned cases, and all pass. GitHub runs the same check on every push.
+282 automated tests cover 210 planned cases, and all pass. GitHub runs the same check on every push.
 
 [docs/PLAN.md](docs/PLAN.md) lists what must be true, and [docs/TESTS.md](docs/TESTS.md) the result of each case. They run against a real PostgreSQL and Redis. The screens run in a real browser, in both languages, light and dark, from a 280-pixel folded phone to a 2560-pixel screen, upright and on their side, with an accessibility check on each. One test uses a chat with only the keyboard.
 
@@ -53,19 +54,28 @@ To run every check:
 ```sh
 export COMPOSE_FILE=compose.yaml:compose.test.yaml
 docker compose run --rm --no-deps web npm ci
-sh scripts/check.sh 10
+sh scripts/check.sh 11
 ```
+
+To run it built, with several servers behind one door:
+
+```sh
+docker compose -f compose.servers.yaml up -d --build
+```
+
+Open http://localhost:5280. `SERVERS=5` in front of the command starts five. It has data of its own. `sh scripts/load.sh` measures it.
 
 ## Built with
 
-TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, IndexedDB, [LiveKit](https://github.com/livekit/livekit) for carrying calls, and [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk-crypto-wasm) for the encryption. I did not write my own cryptography.
+TypeScript, NestJS on Fastify, PostgreSQL with Prisma, Redis, Socket.IO, React, IndexedDB, Caddy, [LiveKit](https://github.com/livekit/livekit) for carrying calls, and [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk-crypto-wasm) for the encryption. I did not write my own cryptography.
 
 ## What is not there yet
 
 - Notifications were tested with a stand-in for the push services of Google, Mozilla and Apple, not yet through the real ones, and not in Safari.
 - Only text can be sent later. Files and answers to a message cannot.
 - Calls have been tested on one computer, with the browser's test camera and microphone. They have not been tried between real phones or over a poor connection.
-- Nobody independent has reviewed the security. Please do not trust it with something that could hurt you.
+- There is no public server. The setup with several servers was tried on one computer, with one PostgreSQL and one Redis.
+- Nobody independent has reviewed the security. I did it myself. Please do not trust it with something that could hurt you.
 
 ## Licence
 

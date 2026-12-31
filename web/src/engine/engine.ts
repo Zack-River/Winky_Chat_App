@@ -125,6 +125,7 @@ export class Engine {
     crypto.onKeys = (ids) => {
       engine.tell('keys', ids);
       void engine.openWaiting(ids).catch(() => undefined);
+      void engine.openLater().catch(() => undefined);
     };
     crypto.onApproval = (approval) => engine.tell('approval', approval);
     crypto.onReady = () => void engine.setStanding('ready');
@@ -602,6 +603,12 @@ export class Engine {
     return next;
   }
 
+  /** Keys came: what another device of mine wrote for later may have waited for one. */
+  private async openLater(): Promise<void> {
+    await this.readingLater;
+    if (this.later.some(({ content }) => !content)) await this.readLater();
+  }
+
   /** Needs a connection: from then on it is the server that sends it. Asked twice with one id, it waits once. */
   async sendLater(chatId: number, content: Content, sendAt: string, clientId: string): Promise<void> {
     const inside = { clientId, kind: 'MESSAGE', replyTo: null, content };
@@ -742,8 +749,22 @@ export class Engine {
     this.crypto.peopleChanged(chat.members.map(({ person }) => person.id));
   }
 
+  /**
+   * The server says who is in a chat. In a group everyone sees who came. A chat of two shows one name, so a third
+   * person, or another one in their place, would be seen by nobody. Such a chat gets nothing from this device.
+   */
+  private async mustBeUs({ id, kind, members }: Chat): Promise<void> {
+    const others = members.map(({ person }) => person.id).filter((one) => one !== this.account.id);
+    const who = kind === 'GROUP' ? kind : `${kind}:${others.join()}`;
+    const known = await this.store.note<string>(`who:${id}`);
+    const isRight = kind === 'GROUP' || others.length === (kind === 'SELF' ? 0 : 1);
+    if (!isRight || (known && known !== who)) throw new Refusal('chat_not_safe', 409);
+    if (!known) await this.store.putNote(`who:${id}`, who);
+  }
+
   /** Locks something for a chat, unless somebody in it became someone else. */
   async lockFor(chat: Chat, type: string, content: object) {
+    await this.mustBeUs(chat);
     const ids = chat.members
       .filter(
         ({ state, person }) =>

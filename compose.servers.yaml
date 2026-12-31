@@ -1,0 +1,95 @@
+# Winky as it would run for real: built, with several servers behind one door. http://localhost:5280
+#
+#   docker compose -f compose.servers.yaml up -d --build
+#   SERVERS=5 docker compose -f compose.servers.yaml up -d     more servers, while it runs
+#
+# It has data of its own and touches nothing of the copy for development.
+name: winky-servers
+
+services:
+  postgres:
+    extends: { file: compose.yaml, service: postgres }
+
+  redis:
+    extends: { file: compose.yaml, service: redis }
+
+  livekit:
+    extends: { file: compose.yaml, service: livekit }
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7891, udp_port: 7892, node_ip: 127.0.0.1, enable_loopback_candidate: true }
+        room: { auto_create: false }
+        keys: { winky: ${CALL_SECRET} }
+        webhook: { api_key: winky, urls: [http://door/api/calls/news] }
+        logging: { level: warn }
+    ports: !override ["127.0.0.1:7891:7891", "127.0.0.1:7892:7892/udp"]
+
+  # Brings the tables up to date once, before any server starts.
+  tables:
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: api-build }
+    image: winky-servers-tables
+    command: npx prisma migrate deploy
+    environment:
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: api }
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky
+      REDIS_URL: redis://redis:6379
+      APP_KEY: ${APP_KEY:?copy .env.example to .env first}
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_SECRET: ${CALL_SECRET:?see .env.example}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5280}
+      # Passwords and cookies travel openly on http. Only this computer may do that.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      NODE_OPTIONS: --max-old-space-size=256
+    # The servers share one disk for the locked files. On several machines this must be a network disk.
+    volumes: [files:/data/files]
+    deploy:
+      replicas: ${SERVERS:-3}
+    depends_on:
+      tables: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    # Time to finish what it began.
+    stop_grace_period: 30s
+    mem_limit: 384m
+
+  door:
+    build: { context: ., dockerfile: docker/server.Dockerfile, target: door }
+    restart: unless-stopped
+    ports: ["127.0.0.1:${DOOR_PORT:-5280}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 5s
+    mem_limit: 128m
+
+  # Many invented devices at once: sh scripts/load.sh
+  load:
+    image: winky-servers-tables
+    profiles: [load]
+    command: node load/load.ts
+    environment:
+      DATABASE_URL: postgresql://winky:${DB_PASSWORD}@postgres:5432/winky
+      REDIS_URL: redis://redis:6379
+      DOOR: http://door
+      ORIGIN: ${PUBLIC_URL:-http://localhost:5280}
+    volumes: [./api/load:/app/load:ro]
+
+volumes:
+  postgres:
+  redis:
+  files:

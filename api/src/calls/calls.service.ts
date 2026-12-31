@@ -93,6 +93,9 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap, OnApp
   /** Rings the others. When a call runs in this chat already, I join that one: two who call each other meet. */
   async start(me: Actor, chatId: number, input: { id: string; withVideo: boolean; keyRound: number; key: Locked }) {
     await this.limits.use('call', me.id);
+    // The device names its call. With the name of somebody else's, it could open or close that one.
+    const known = await this.database.call.findUnique({ where: { id: input.id }, select: { chatId: true } });
+    if (known && known.chatId !== chatId) throw new Problem('already_exists', 409);
     await this.server.open(input.id);
     const { id } = await this.database.write(async (tx) => {
       const place = await this.chats.lock(tx, chatId, me.id);

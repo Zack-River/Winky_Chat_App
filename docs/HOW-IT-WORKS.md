@@ -113,6 +113,14 @@ The browser's maker carries it. It is locked for that one browser, so the maker 
 
 Every chat has two counters. `lastNumber` grows with each message, and `lastChange` with each edit, reaction, vote, pin, promise or deletion. A device sends the two numbers it reached for each chat, and receives only what came after them. The live connection is a shortcut: if a number is missing in between, the device asks for the rest.
 
+## Several servers
+
+Any number of servers can share the work. A chat has one order because PostgreSQL gives the numbers, not the servers. News for a device on another server pass through Redis, and if one gets lost, the missing number shows it. So a server can stop at any time: its devices connect to another and ask for the rest. [Diagrams](DIAGRAMS.md#several-servers) show it, and [what was measured](MEASURED.md) says how much they carry.
+
+The servers share one disk for the locked files. On several machines that must be a network disk. PostgreSQL and Redis run once each: if one of them stops, everybody waits until it is back.
+
+A notification waits a second and a half before it leaves. When a server stops in that time, that notification is lost. The message is not.
+
 ## Letting a new device in
 
 ```mermaid
@@ -144,9 +152,11 @@ A person can always keep what they read before they were taken out, and anyone c
 ## Limits of this design
 
 - The website itself comes from the server. Whoever controls it could send changed code to a browser. This is true of every encrypted chat in a browser.
+- The server says who is in a group, so a dishonest one could add someone. Everyone would see them in the list. In a chat of two the app refuses.
+- A dishonest server can hold messages back, repeat them or change their order. It cannot change what they say.
 - An old message opened from the locked copy cannot prove who wrote it. The app marks it.
 - The encryption library is made by the Matrix project. The way it is used here has not been reviewed by anyone independent.
 
 ## More
 
-[Every diagram](DIAGRAMS.md): architecture, data flow, keys, signing in, files, groups and calls. [The database](DATABASE.md): every table, column and rule.
+[Every diagram](DIAGRAMS.md): architecture, data flow, keys, signing in, files, groups, calls and several servers. [The database](DATABASE.md): every table, column and rule. [Security](SECURITY.md): what a review of the code found, and what is open. [Measured](MEASURED.md): how much it carries.

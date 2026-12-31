@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { SessionService } from '../auth/session.service.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
@@ -16,6 +17,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly redis: RedisService,
     private readonly store: FileStore,
     private readonly files: FilesService,
+    private readonly sessions: SessionService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -31,6 +33,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     if ((await this.redis.set('jobs:round', '1', 'PX', 50_000, 'NX')) !== 'OK') return;
     await this.disappear();
     await this.files.sweep();
+    if ((await this.redis.set('jobs:hour', '1', 'EX', 3600, 'NX')) === 'OK') await this.sessions.endExpired();
   }
 
   /** Messages whose time is over, with their files, reactions and stars. */

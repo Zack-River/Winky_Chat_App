@@ -14,6 +14,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
 import type { Actor } from './actor.js';
 import { AuditService } from './audit.service.js';
+import { Limits, network } from './limits.js';
 
 const most = 10;
 
@@ -27,6 +28,7 @@ export class PasskeyService {
     private readonly database: DatabaseService,
     private readonly redis: RedisService,
     private readonly audit: AuditService,
+    private readonly limits: Limits,
   ) {
     this.site = { expectedOrigin: config.publicUrl.origin, expectedRPID: config.publicUrl.hostname };
   }
@@ -78,7 +80,8 @@ export class PasskeyService {
     });
   }
 
-  async startSignIn() {
+  async startSignIn(ip: string) {
+    await this.limits.use('passkey', network(ip));
     const options = await generateAuthenticationOptions({
       rpID: this.site.expectedRPID,
       userVerification: 'required',

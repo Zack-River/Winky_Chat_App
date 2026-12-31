@@ -64,7 +64,7 @@ function Head({ chat }: { chat: Chat }) {
           <h1 dir="auto">{face.name}</h1>
           <small aria-live="polite">
             <Icon name="lock" size={13} />
-            {line || say('locked').split('.')[0]}
+            <span>{line || say('lockedChat')}</span>
           </small>
         </span>
       </Link>

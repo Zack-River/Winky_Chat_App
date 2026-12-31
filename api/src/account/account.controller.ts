@@ -51,7 +51,7 @@ export class AccountController {
   @Patch()
   async change(@Input(Changes) input: z.infer<typeof Changes>, @Me() me: Actor) {
     const account = await this.account.change(me, input);
-    if (input.seeLastSeen) this.presence.forgetWatchers(me.id);
+    if (input.seeLastSeen) await this.presence.checkWatchers(me.id);
     return account;
   }
 

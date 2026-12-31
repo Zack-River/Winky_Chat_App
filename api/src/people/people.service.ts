@@ -33,6 +33,9 @@ type Rule = 'seeLastSeen' | 'seePhoto' | 'addToGroups';
 
 @Injectable()
 export class PeopleService {
+  /** Hear when somebody blocked a person or took away a contact, so what that person could see ends at once. */
+  readonly onTrustChanged: ((userId: number) => Promise<unknown>)[] = [];
+
   constructor(
     private readonly database: DatabaseService,
     private readonly limits: Limits,
@@ -91,7 +94,10 @@ export class PeopleService {
 
   async drop(me: Actor, contactId: number): Promise<void> {
     await this.database.contact.deleteMany({ where: { userId: me.id, contactId } });
+    await this.trustChanged(me.id);
   }
+
+  private trustChanged = (userId: number) => Promise.allSettled(this.onTrustChanged.map((hear) => hear(userId)));
 
   async blocked(me: Actor) {
     const rows = await this.database.block.findMany({
@@ -106,6 +112,7 @@ export class PeopleService {
     if (blockedId === me.id) throw new Problem('that_is_you', 409);
     const key = { userId: me.id, blockedId };
     await this.database.block.upsert({ where: { userId_blockedId: key }, create: key, update: {} });
+    await this.trustChanged(me.id);
   }
 
   async unblock(me: Actor, blockedId: number): Promise<void> {

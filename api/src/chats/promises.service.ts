@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { AccountService } from '../account/account.service.js';
 import type { Actor } from '../auth/actor.js';
 import { AppConfig } from '../config.js';
@@ -15,7 +15,7 @@ const isOpen = { doneAt: null, droppedAt: null };
  * so that is in ChangesService. The server knows who promised and by when, and not what.
  */
 @Injectable()
-export class PromisesService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class PromisesService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   /** Hear when the time of an open promise has come. Each one is heard once. */
   readonly onDue: ((row: Pledge) => Promise<unknown>)[] = [];
   private readonly logger = new Logger('Promises');
@@ -33,7 +33,7 @@ export class PromisesService implements OnApplicationBootstrap, OnApplicationShu
     if (this.config.runJobs) this.timer = setInterval(() => void this.round(), 5000);
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  async beforeApplicationShutdown(): Promise<void> {
     clearInterval(this.timer);
     await this.running;
   }

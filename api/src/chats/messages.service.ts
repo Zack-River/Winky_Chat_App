@@ -88,7 +88,9 @@ export class MessagesService implements OnModuleInit {
         select: { userId: true },
       });
       const others = members.map(({ userId }) => userId).filter((one) => one !== me.id);
-      if (others.length < members.length) this.live.toUsers(others, 'typing', { chatId, userId: me.id });
+      const isIn = others.length < members.length;
+      if (!isIn || (others.length === 1 && (await this.people.areApart(me.id, others[0])))) return;
+      this.live.toUsers(others, 'typing', { chatId, userId: me.id });
     });
   }
 

@@ -232,6 +232,7 @@ test('P2-13 a forgotten password is replaced once with the link, and every devic
   expect((await world.browser().post('/auth/forgot', { who: 'nobody_here' })).status).toBe(204);
   expect(letters).toHaveLength(before);
   expect((await world.browser().post('/auth/forgot', { who: 'mailer' })).status).toBe(204);
+  await vi.waitFor(() => expect(letters).toHaveLength(before + 1));
   const code = letters.at(-1)![3].split('#')[1];
   const phone = world.browser();
   await signIn(phone, 'mailer');

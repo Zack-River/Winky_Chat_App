@@ -12,7 +12,7 @@ const Role = z.object({ role: z.enum(['OWNER', 'ADMIN', 'MEMBER']) });
 const Settings = z
   .object({
     title: text(80),
-    about: z.string().trim().max(300).nullable(),
+    about: optionalText(300),
     onlyAdminsWrite: z.boolean(),
     approveJoining: z.boolean(),
     disappearDays: z.union([z.literal(1), z.literal(7), z.literal(90)]).nullable(),

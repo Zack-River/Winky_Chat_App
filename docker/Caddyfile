@@ -1,0 +1,59 @@
+# With a domain of its own in place of ":80", Caddy gets a certificate by itself.
+{
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy {
+			# Every running server answers to the name "api". Asked again each second, so new ones join by themselves.
+			dynamic a api 4000 {
+				refresh 1s
+			}
+			lb_policy least_conn
+			# A server that has just gone is left out, and the request goes to another.
+			lb_try_duration 5s
+			lb_try_interval 100ms
+			fail_duration 5s
+		}
+	}
+
+	# The door of the call server. Sound and pictures do not pass here.
+	handle_path /livekit/* {
+		reverse_proxy livekit:7880
+	}
+
+	handle {
+		root * /srv
+		header {
+			# No other website may show this app inside itself.
+			Content-Security-Policy "frame-ancestors 'none'"
+			X-Frame-Options DENY
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()"
+			Cross-Origin-Opener-Policy same-origin
+			-Server
+		}
+		@built {
+			path /assets/*
+			file
+		}
+		@gone path /assets/*
+		handle @built {
+			# Their names change with their content.
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle @gone {
+			respond 404
+		}
+		handle {
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

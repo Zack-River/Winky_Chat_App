@@ -146,7 +146,9 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
     return this.database.member.findMany({
       where: {
         AND: [
-          { chatId, userId: { not: exceptId ?? 0 }, user: { suspendedAt: null } },
+          { chatId, userId: { not: exceptId ?? 0 } },
+          // Most people have none turned on, and then this is the only question asked.
+          { user: { suspendedAt: null, devices: { some: { signedOutAt: null, pushSubscriptions: { isNot: null } } } } },
           { OR: [{ state: 'ACTIVE' }, { state: 'REQUESTED', chat: { kind: { not: 'GROUP' } } }] },
           evenMuted ? {} : { OR: [{ mutedUntil: null }, { mutedUntil: { lt: new Date() } }] },
           where,

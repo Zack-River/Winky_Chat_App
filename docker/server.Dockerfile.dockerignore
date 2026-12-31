@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/dist-test
+**/test
+**/shots
+**/test-results
+**/*.log
+**/*.tsbuildinfo
+**/.env
+api/src/generated
+.git
+docs

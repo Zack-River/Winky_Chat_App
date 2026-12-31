@@ -222,3 +222,26 @@ Each step has its cases written first. The next step begins only when every case
 - P10-06 What the chat says about someone in Arabic fits a woman and a man
 - P10-07 A new device is let in, and reads the old messages, when both say yes in the same moment
 - P10-08 Locking a waiting message again never puts old words over new ones
+
+## Step 11: several servers, many people, and a second look at safety
+
+- P11-01 News reach everyone in a chat, whichever server each of them is on
+- P11-02 Signing out through one server closes the connection on another
+- P11-03 A signed-out device whose connection was missed is closed within a minute
+- P11-04 Online and last seen are right when one person's devices are on two servers
+- P11-05 Limits count over all servers together
+- P11-06 A server that stops says goodbye, and its devices go on with another
+- P11-07 A call starts through one server, is taken through another, and ends for both
+- P11-08 Sixty devices on two servers write at once: every message arrives once, and in one order
+- P11-09 Whoever is blocked, or is no contact any more, stops seeing who is online and who types
+- P11-10 A sign-in with the old password opens nothing once the password has changed, also halfway
+- P11-11 Nobody can fill the server's memory or lock others out by asking to sign in
+- P11-12 A home network counts as one address, also with IPv6
+- P11-13 One person cannot fill the disk or the mailboxes of others
+- P11-14 A device that nobody used for 90 days gets no more keys, and its mail is gone
+- P11-15 Vouching again for the same device changes nothing for others
+- P11-16 The id of another call neither opens nor closes that call
+- P11-17 Nobody can take the name that a deleted account will get
+- P11-18 A name cannot hide signs in it, and no text breaks the server
+- P11-19 Asking for a new password answers before it looks, and one person gets few of these emails
+- P11-20 A dishonest server cannot slip somebody into a chat of two
