@@ -56,6 +56,8 @@ for (const kind of kinds) {
   const { size, language, look } = kind;
   const name = `${size}-${language}-${look}`;
   test(`P7-39 Every screen fits and can be read: ${name}`, async ({ browser }) => {
+    // Thirteen screens, each with an accessibility check.
+    test.setTimeout(120_000);
     const isArabic = language === 'ar';
     const fresh = await device(browser, kind);
     await fits(fresh.page, `${name}-01-join`);

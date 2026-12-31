@@ -2,7 +2,7 @@
 
 Written by `scripts/step.mjs`. Do not edit.
 
-161 tests, 0 failed. Checked up to step 7.
+162 tests, 0 failed. Checked up to step 7.
 
 ## Step 1
 
@@ -167,3 +167,4 @@ Written by `scripts/step.mjs`. Do not edit.
 | P7-38 | A message is forwarded to another chat | 1 | Passed |
 | P7-39 | Every screen fits and can be read: ${name} | 6 | Passed |
 | P7-40 | Turning a phone, or opening the keyboard, keeps the newest message in sight | 1 | Passed |
+| P7-41 | A page that closes in the middle of receiving a key still reads the message later | 1 | Passed |

@@ -25,6 +25,7 @@ import {
 import { type Api, Refusal } from './api.ts';
 import { readRecoveryKey, lockSecrets, unlockSecrets, writeRecoveryKey } from './recovery.ts';
 import type { Envelope, Locked } from './types.ts';
+import { afterDelivery, beforeDelivery, undoHalfDelivery } from './undo.ts';
 
 const userName = (id: number) => `@${id}:winky`;
 const roomName = (id: number) => `!${id}:winky`;
@@ -66,13 +67,15 @@ export class Crypto {
     private readonly api: Api,
     private readonly machine: OlmMachine,
     readonly me: { id: number; deviceId: number },
+    private readonly store?: string,
   ) {}
 
   static async open(api: Api, me: { id: number; deviceId: number }, store?: string): Promise<Crypto> {
     await initAsync();
+    if (store) await undoHalfDelivery(store);
     const machine = await OlmMachine.initialize(new UserId(userName(me.id)), new DeviceId(`D${me.deviceId}`), store);
     machine.roomKeyRequestsEnabled = false;
-    const crypto = new Crypto(api, machine, me);
+    const crypto = new Crypto(api, machine, me, store);
     machine.registerRoomKeyUpdatedCallback(async (keys) => {
       crypto.onKeys([...new Set(keys.map(({ roomId }) => numberIn(roomId.toString())))]);
     });
@@ -196,6 +199,8 @@ export class Crypto {
   private async take(mail: any): Promise<void> {
     const changed = [...this.changed];
     this.changed.clear();
+    const isKept = this.store && mail.events.length > 0;
+    if (isKept) await beforeDelivery(this.store!, mail.events);
     await this.machine.receiveSyncChanges(
       JSON.stringify(mail.events),
       new DeviceLists(users(changed)),
@@ -203,6 +208,7 @@ export class Crypto {
       new Set<string>(mail.unused_fallback),
       new DecryptionSettings(TrustRequirement.Untrusted),
     );
+    if (isKept) await afterDelivery(this.store!);
     this.taken = Math.max(this.taken, mail.upTo);
   }
 

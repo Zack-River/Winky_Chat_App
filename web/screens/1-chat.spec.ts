@@ -184,3 +184,25 @@ test('P7-26 A code or link that is over says so', async ({ browser }) => {
   await expect(mona.page.locator('.toast')).toHaveText('This link no longer works.');
   await meet(mona, omar);
 });
+
+test('P7-41 A page that closes in the middle of receiving a key still reads the message later', async ({ browser }) => {
+  const [mona, omar] = await pair(browser);
+  // The page dies at the worst moment: the one-time key is used, and the message key is not saved yet.
+  await omar.page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    let isDead = false;
+    IDBObjectStore.prototype.put = function (...given) {
+      isDead ||= this.name.startsWith('inbound_group_sessions');
+      if (!isDead) return put.apply(this, given);
+      document.title = 'dead';
+      this.transaction.abort();
+      throw new Error('The page is gone');
+    };
+  });
+  await write(mona, 'Sent while the page closed');
+  await expect(omar.page).toHaveTitle('dead');
+  await omar.page.reload();
+  await expect(bubble(omar, 'Sent while the page closed')).toBeVisible();
+  await write(omar, 'It came');
+  await expect(bubble(mona, 'It came')).toBeVisible();
+});

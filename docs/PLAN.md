@@ -152,3 +152,4 @@ Each step has its cases written first. The next step begins only when every case
 - P7-38 A message is forwarded to another chat
 - P7-39 Every screen fits and can be read: ${name}
 - P7-40 Turning a phone, or opening the keyboard, keeps the newest message in sight
+- P7-41 A page that closes in the middle of receiving a key still reads the message later
